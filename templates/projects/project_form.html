@@ -6,6 +6,9 @@
         <form method="post">
             {% csrf_token %}
             {% if form.non_field_errors %}<div class="form-errors">{{ form.non_field_errors }}</div>{% endif %}
+            <div class="description-block">
+                {% if project %}<strong>Номер проекта:</strong> {{ project.number }}{% else %}<strong>Номер проекта</strong> будет присвоен автоматически после сохранения (формат П-ГГГГ-0001).{% endif %}
+            </div>
             <div class="form-grid">
                 {% for field in form %}
                     <div class="form-field {% if field.name == 'description' %}full{% endif %}">

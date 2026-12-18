@@ -19,7 +19,7 @@
 <td><strong>{{ document.title }}</strong></td><td>{{ document.document_number|default:"—" }}</td>
 <td><span class="role-badge">{{ document.get_document_type_display }}</span></td>
 <td><span class="status-badge">{{ document.get_status_display }}</span></td>
-<td>{% if document.project %}{{ document.project.name }}{% elif document.application %}Заявка {{ document.application.registration_number }}{% elif document.contract %}Договор {{ document.contract.registration_number }}{% else %}—{% endif %}</td><td>{{ document.uploaded_by.get_full_name|default:document.uploaded_by.username }}</td>
+<td>{% if document.project %}{{ document.project.number }} — {{ document.project.name }}{% elif document.application %}Заявка {{ document.application.registration_number }}{% elif document.contract %}Договор {{ document.contract.registration_number }}{% else %}—{% endif %}</td><td>{{ document.uploaded_by.get_full_name|default:document.uploaded_by.username }}</td>
 <td>{{ document.uploaded_at|date:"d.m.Y H:i" }}</td>
 <td><a class="row-action" href="{% url 'document_detail' document.pk %}">Открыть →</a></td>
 </tr>{% endfor %}</tbody></table></div>

@@ -8,7 +8,7 @@
 <article class="panel detail-main">
 <div class="panel-header"><div><span class="eyebrow">Экспертное заключение</span><h2>{{ conclusion.registration_number }}</h2></div><span class="status-badge">{{ conclusion.get_status_display }}</span></div>
 <dl class="detail-list">
-<div><dt>Проект</dt><dd>{{ conclusion.project.name }}</dd></div>
+<div><dt>Проект</dt><dd><a class="table-link" href="{% url 'project_detail' conclusion.project.pk %}">{{ conclusion.project.number }} — {{ conclusion.project.name }}</a></dd></div>
 <div><dt>Заказчик</dt><dd>{{ conclusion.project.customer_name }}</dd></div>
 <div><dt>Проектировщик</dt><dd>{{ conclusion.project.designer_name }}</dd></div>
 <div><dt>Экспертное дело</dt><dd><a class="table-link" href="{% url 'expertise_detail' conclusion.expertise_case.pk %}">Дело №{{ conclusion.expertise_case.pk }}</a></dd></div>

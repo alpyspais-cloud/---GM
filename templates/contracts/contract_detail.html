@@ -43,6 +43,7 @@
         <div class="description-block"><strong>Ожидает подписи исполнителя по ЭЦП</strong><p>Договор будет подписан сторонами после подтверждённой подписи исполнителя.</p></div>
         {% endif %}
         <div class="description-block"><strong>Подписи ЭЦП:</strong>{% for signature in contract.signatures.all %}<p>{{ signature.get_side_display }} — {{ signature.get_status_display }}{% if signature.verified_at %} ({{ signature.verified_at|date:"d.m.Y H:i" }}){% endif %}{% if signature.verification_error %}<br><small class="field-error">{{ signature.verification_error }}</small>{% endif %}</p>{% empty %}<p>Подписи ещё не подготовлены.</p>{% endfor %}</div>
+        {% include 'documents/_eds_attachments.html' %}
     </aside>
 </section>
 <section class="dashboard-grid lower">

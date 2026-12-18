@@ -429,6 +429,93 @@ class DocumentSignature(models.Model):
         ]
 
 
+MAX_EDS_ATTACHMENT_SIZE = 25 * 1024 * 1024
+ALLOWED_EDS_ATTACHMENT_EXTENSIONS = {
+    '.pdf', '.doc', '.docx', '.xls', '.xlsx', '.txt',
+    '.jpg', '.jpeg', '.png',
+}
+ALLOWED_EDS_ATTACHMENT_MIME_TYPES = {
+    'application/pdf',
+    'application/msword',
+    'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    'application/vnd.ms-excel',
+    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    'text/plain',
+    'image/jpeg',
+    'image/png',
+}
+
+
+def eds_attachment_upload_path(instance, filename):
+    extension = os.path.splitext(filename or '')[1].lower()
+    return f'eds_attachments/{uuid.uuid4().hex}{extension}'
+
+
+class EDSAttachment(models.Model):
+    """Файл стороны сделки (заказчика, исполнителя или владельца) в блоке ЭЦП."""
+
+    SIDE_CUSTOMER = 'customer'
+    SIDE_EXECUTOR = 'executor'
+    SIDE_OWNER = 'owner'
+    SIDE_CHOICES = [
+        (SIDE_CUSTOMER, 'Заказчик'),
+        (SIDE_EXECUTOR, 'Исполнитель'),
+        (SIDE_OWNER, 'Владелец документа'),
+    ]
+
+    content_type = models.ForeignKey(
+        ContentType,
+        on_delete=models.PROTECT,
+        related_name='eds_attachments',
+    )
+    object_id = models.PositiveIntegerField()
+    target = GenericForeignKey('content_type', 'object_id')
+    signature = models.ForeignKey(
+        'DocumentSignature',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='attachments',
+    )
+    side = models.CharField(max_length=20, choices=SIDE_CHOICES)
+    uploaded_by = models.ForeignKey(
+        User,
+        on_delete=models.PROTECT,
+        related_name='eds_attachments',
+    )
+    file = models.FileField(upload_to=eds_attachment_upload_path)
+    original_name = models.CharField(max_length=255)
+    comment = models.CharField(max_length=500, blank=True)
+    size = models.PositiveIntegerField(default=0)
+    sha256 = models.CharField(max_length=64, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-created_at']
+        indexes = [
+            models.Index(fields=['content_type', 'object_id']),
+        ]
+
+    def clean(self):
+        super().clean()
+        if self.file:
+            from core.upload_security import validate_uploaded_file
+
+            validate_uploaded_file(
+                self.file,
+                allowed_extensions=ALLOWED_EDS_ATTACHMENT_EXTENSIONS,
+                allowed_mime_types=ALLOWED_EDS_ATTACHMENT_MIME_TYPES,
+                max_size=MAX_EDS_ATTACHMENT_SIZE,
+                size_message='Размер файла не должен превышать 25 МБ.',
+                extension_message=(
+                    'Разрешены PDF, DOC/DOCX, XLS/XLSX, TXT и изображения JPG/PNG.'
+                ),
+            )
+
+    def __str__(self):
+        return f'{self.get_side_display()}: {self.original_name}'
+
+
 class SignatureAuditLog(models.Model):
     signature = models.ForeignKey(
         DocumentSignature,

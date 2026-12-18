@@ -7,6 +7,7 @@ from .models import (
     DocumentVersion,
     DocumentSignature,
     SignatureAuditLog,
+    EDSAttachment,
     EDSAuthChallenge,
 )
 
@@ -70,3 +71,17 @@ class SignatureAuditLogAdmin(admin.ModelAdmin):
 class EDSAuthChallengeAdmin(admin.ModelAdmin):
     list_display = ('user', 'status', 'consumed', 'expires_at', 'created_at')
     readonly_fields = ('user', 'nonce', 'challenge_hash', 'certificate_iin_bin', 'status', 'signature_data', 'verification_result', 'consumed', 'expires_at', 'created_at')
+
+
+@admin.register(EDSAttachment)
+class EDSAttachmentAdmin(admin.ModelAdmin):
+    list_display = (
+        'original_name', 'side', 'target', 'uploaded_by', 'size',
+        'created_at',
+    )
+    list_filter = ('side', 'created_at')
+    search_fields = ('original_name', 'comment', 'uploaded_by__username')
+    readonly_fields = (
+        'content_type', 'object_id', 'signature', 'side', 'uploaded_by',
+        'file', 'original_name', 'comment', 'size', 'sha256', 'created_at',
+    )

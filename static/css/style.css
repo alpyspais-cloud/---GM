@@ -298,3 +298,10 @@ table tbody tr:hover { background: #f8f7f8; box-shadow: inset 3px 0 0 rgba(181,4
 .eds-login-status[data-state="error"] { color: #f0a6b0; }
 .eds-login-status[data-state="success"] { color: #9fd6a8; }
 .eds-login-hint { margin: 8px 0 0; color: #77777e; font-size: 10px; line-height: 1.4; }
+
+.eds-attachment-list { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.eds-attachment-item { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; padding: 10px 12px; border: 1px solid #ececf0; border-radius: 8px; background: #fafafa; }
+.eds-attachment-item > div { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.eds-attachment-item .status-badge { align-self: flex-start; }
+.eds-attachment-form { padding: 12px 0 0; gap: 8px; }
+.eds-attachment-form input[type="file"], .eds-attachment-form input[type="text"] { width: 100%; min-height: 40px; border: 1px solid #dcdce0; border-radius: 8px; background: white; padding: 8px 10px; font: inherit; }

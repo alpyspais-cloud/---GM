@@ -9,7 +9,7 @@ from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.paginator import Paginator
 from django.db.models import Q
-from django.http import FileResponse, HttpResponse
+from django.http import FileResponse, Http404, HttpResponse
 from django.http import JsonResponse
 from django.contrib.auth import authenticate, login
 from django.contrib.contenttypes.models import ContentType
@@ -30,6 +30,7 @@ from .models import (
     Document,
     DocumentSignature,
     DocumentStatusHistory,
+    EDSAttachment,
     EDSAuthChallenge,
     SignatureAuditLog,
 )
@@ -195,12 +196,14 @@ def document_detail(request, pk):
     if not can_view_document(request, document):
         raise PermissionDenied
     from .eds import can_sign as can_sign_eds
-    return render(request, 'documents/document_detail.html', {
+    context = {
         'page_title': document.title,
         'active_nav': 'documents',
         'document': document,
         'can_sign_eds': can_sign_eds(request, document),
-    })
+    }
+    context.update(eds_attachment_context(request, 'document', document))
+    return render(request, 'documents/document_detail.html', context)
 
 
 @login_required
@@ -425,12 +428,14 @@ def conclusion_preview(request, pk):
     if not can_view_project(request, conclusion.project):
         raise PermissionDenied
     from .eds import can_sign as can_sign_eds
-    return render(request, 'documents/conclusion_preview.html', {
+    context = {
         'page_title': conclusion.registration_number,
         'active_nav': 'conclusions',
         'conclusion': conclusion,
         'can_sign_eds': can_sign_eds(request, conclusion),
-    })
+    }
+    context.update(eds_attachment_context(request, 'conclusion', conclusion))
+    return render(request, 'documents/conclusion_preview.html', context)
 
 
 @login_required
@@ -600,6 +605,143 @@ def eds_history(request, target_type, target_id):
         }
         for item in operations
     ]})
+
+
+def eds_attachment_context(request, target_type, target):
+    """Контекст шаблона для блока «Файлы сторон (ЭЦП)»."""
+    from .eds import get_eds_attachment_side, get_eds_attachments
+
+    side = get_eds_attachment_side(request.user, target_type, target)
+    labels = dict(EDSAttachment.SIDE_CHOICES)
+    return {
+        'eds_target_type': target_type,
+        'eds_target_id': target.pk,
+        'eds_attachments': get_eds_attachments(target),
+        'eds_upload_side': side,
+        'eds_upload_side_label': labels.get(side, ''),
+        'can_upload_eds_attachment': bool(side),
+    }
+
+
+def resolve_eds_target(request, target_type, target_id):
+    from contracts.models import Contract
+    from workflows.models import WorkCompletionAct
+
+    if target_type == 'contract':
+        return get_object_or_404(Contract, pk=target_id)
+    if target_type == 'act':
+        return get_object_or_404(WorkCompletionAct, pk=target_id)
+    if target_type == 'conclusion':
+        target = get_object_or_404(Conclusion, pk=target_id)
+        if not can_view_project(request, target.project):
+            raise PermissionDenied
+        return target
+    if target_type == 'document':
+        target = get_object_or_404(Document, pk=target_id)
+        if not can_view_document(request, target):
+            raise PermissionDenied
+        return target
+    raise Http404('Неизвестный тип документа.')
+
+
+@login_required
+def eds_attachment_upload(request):
+    if request.method != 'POST':
+        raise PermissionDenied
+    target_type = request.POST.get('target_type', '')
+    target_id = request.POST.get('target_id', '')
+    if not str(target_id).isdigit():
+        raise Http404('Документ не найден.')
+    target = resolve_eds_target(request, target_type, target_id)
+    from .eds import (
+        get_eds_attachment_side,
+        get_eds_target_url,
+        save_eds_attachment,
+    )
+
+    side = get_eds_attachment_side(request.user, target_type, target)
+    if not side:
+        raise PermissionDenied
+    redirect_url = get_eds_target_url(target_type, target)
+    uploaded_file = request.FILES.get('file')
+    if not uploaded_file:
+        messages.error(request, 'Выберите файл для загрузки.')
+        return redirect(redirect_url)
+    comment = request.POST.get('comment', '')
+    try:
+        attachment = save_eds_attachment(
+            request.user,
+            target_type,
+            target,
+            side,
+            uploaded_file,
+            comment,
+        )
+    except ValidationError as exc:
+        text = '; '.join(getattr(exc, 'messages', None) or [str(exc)])
+        messages.error(request, f'Файл не добавлен: {text}')
+        return redirect(redirect_url)
+    messages.success(
+        request,
+        f'Файл «{attachment.original_name}» добавлен со стороны: '
+        f'{attachment.get_side_display()}.',
+    )
+    return redirect(redirect_url)
+
+
+@login_required
+def eds_attachment_download(request, pk):
+    attachment = get_object_or_404(
+        EDSAttachment.objects.select_related('uploaded_by'),
+        pk=pk,
+    )
+    from .eds import get_eds_target_type_key
+
+    target = attachment.target
+    target_type = get_eds_target_type_key(target)
+    allowed = (
+        is_operator(request)
+        or attachment.uploaded_by_id == request.user.id
+    )
+    if not allowed and target is not None and target_type:
+        allowed = can_view_eds_target(request, target_type, target)
+    if not allowed:
+        raise PermissionDenied
+    try:
+        file_handle = attachment.file.open('rb')
+    except (FileNotFoundError, OSError):
+        raise Http404('Файл не найден в хранилище.')
+    filename = (
+        attachment.original_name
+        or os.path.basename(attachment.file.name)
+        or 'attachment'
+    )
+    return FileResponse(file_handle, as_attachment=True, filename=filename)
+
+
+@login_required
+def eds_attachment_delete(request, pk):
+    if request.method != 'POST':
+        raise PermissionDenied
+    attachment = get_object_or_404(EDSAttachment, pk=pk)
+    if not (
+        is_operator(request)
+        or attachment.uploaded_by_id == request.user.id
+    ):
+        raise PermissionDenied
+    from .eds import get_eds_target_type_key, get_eds_target_url
+
+    target = attachment.target
+    target_type = get_eds_target_type_key(target)
+    redirect_url = get_eds_target_url(target_type, target)
+    name = attachment.original_name
+    try:
+        attachment.file.delete(save=False)
+    except OSError:
+        pass
+    attachment.delete()
+    messages.success(request, f'Файл «{name}» удалён.')
+    return redirect(redirect_url)
 
 
 def eds_auth_challenge(request):
@@ -825,7 +967,7 @@ def conclusion_pdf(request, pk):
 
     table_data = [
         ['Раздел', 'Сведения'],
-        ['Проект', conclusion.project.name],
+        ['Проект', f'{conclusion.project.number} — {conclusion.project.name}'],
         ['Объект строительства', conclusion.project.object_name],
         ['Заказчик', conclusion.project.customer_name],
         ['Проектировщик', conclusion.project.designer_name],
@@ -916,7 +1058,7 @@ def conclusion_docx(request, pk):
     ]
     table = [
         ['Раздел', 'Сведения'],
-        ['Проект', conclusion.project.name],
+        ['Проект', f'{conclusion.project.number} — {conclusion.project.name}'],
         ['Объект строительства', conclusion.project.object_name],
         ['Заказчик', conclusion.project.customer_name],
         ['Проектировщик', conclusion.project.designer_name],

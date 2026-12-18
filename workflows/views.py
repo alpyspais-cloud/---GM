@@ -582,7 +582,9 @@ def act_detail(request, pk):
         raise PermissionDenied
 
     from documents.eds import can_sign as can_sign_eds
-    return render(request, 'workflows/act_detail.html', {
+    from documents.views import eds_attachment_context
+
+    context = {
         'page_title': act.registration_number,
         'active_nav': 'acts',
         'act': act,
@@ -590,7 +592,9 @@ def act_detail(request, pk):
         'can_executor': can_executor,
         'can_manage': is_manager(request),
         'can_sign_eds': can_sign_eds(request, act),
-    })
+    }
+    context.update(eds_attachment_context(request, 'act', act))
+    return render(request, 'workflows/act_detail.html', context)
 
 
 @login_required

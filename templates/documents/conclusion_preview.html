@@ -6,7 +6,7 @@
 <h1>Экспертное заключение</h1>
 <div class="registration">Регистрационный номер: <strong>{{ conclusion.registration_number }}</strong></div>
 <table><tbody>
-<tr><th>Проект</th><td>{{ conclusion.project.name }}</td></tr>
+<tr><th>Проект</th><td>{{ conclusion.project.number }} — {{ conclusion.project.name }}</td></tr>
 <tr><th>Объект строительства</th><td>{{ conclusion.project.object_name }}</td></tr>
 <tr><th>Заказчик</th><td>{{ conclusion.project.customer_name }}</td></tr>
 <tr><th>Проектировщик</th><td>{{ conclusion.project.designer_name }}</td></tr>
@@ -18,5 +18,5 @@
 <h2>Итоговый вывод</h2><p><strong>{{ conclusion.get_final_result_display }}</strong></p>
 <footer><div>Дата формирования: {{ conclusion.created_at|date:"d.m.Y" }}</div><div>Статус: {{ conclusion.get_status_display }}</div><div class="signature-note">Настоящий документ является предварительным PDF-представлением и не подтверждает наличие ЭЦП.</div></footer>
 </article>
-{% if can_sign_eds %}<section class="panel eds-panel"><div class="panel-header"><div><span class="eyebrow">ЭЦП</span><h2>Подписание заключения</h2></div></div><div class="eds-sign-block"><button class="primary-button eds-sign-button" type="button" data-target-type="conclusion" data-target-id="{{ conclusion.pk }}">Подписать ЭЦП</button><div class="eds-sign-result" data-eds-result></div><small class="field-help">Подпись формируется в NCALayer (CMS) и подтверждается официальной проверкой.</small></div></section>{% endif %}
+{% if can_sign_eds %}<section class="panel eds-panel"><div class="panel-header"><div><span class="eyebrow">ЭЦП</span><h2>Подписание заключения</h2></div></div><div class="eds-sign-block"><button class="primary-button eds-sign-button" type="button" data-target-type="conclusion" data-target-id="{{ conclusion.pk }}">Подписать ЭЦП</button><div class="eds-sign-result" data-eds-result></div><small class="field-help">Подпись формируется в NCALayer (CMS) и подтверждается официальной проверкой.</small></div>{% include 'documents/_eds_attachments.html' %}</section>{% else %}<section class="panel eds-panel"><div class="panel-header"><div><span class="eyebrow">ЭЦП</span><h2>Файлы сторон</h2></div></div>{% include 'documents/_eds_attachments.html' %}</section>{% endif %}
 {% endblock %}

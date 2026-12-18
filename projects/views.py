@@ -18,12 +18,18 @@ def project_list(request):
     sort = request.GET.get('sort', '-created_at')
 
     if search:
-        projects = projects.filter(Q(name__icontains=search) | Q(object_name__icontains=search))
+        projects = projects.filter(
+            Q(number__icontains=search)
+            | Q(name__icontains=search)
+            | Q(object_name__icontains=search)
+        )
     if status:
         projects = projects.filter(status=status)
     if organization:
         projects = projects.filter(organization_id=organization)
-    if sort not in ('created_at', '-created_at', 'name', '-name'):
+    if sort not in (
+        'created_at', '-created_at', 'name', '-name', 'number', '-number',
+    ):
         sort = '-created_at'
     projects = projects.order_by(sort)
     projects = Paginator(projects, 20).get_page(request.GET.get('page'))

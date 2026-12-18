@@ -1,4 +1,8 @@
+import hashlib
 import json
+import os
+import shutil
+import tempfile
 from unittest.mock import patch
 
 from django.contrib.auth.models import User
@@ -16,6 +20,7 @@ from .models import (
     Conclusion,
     Document,
     DocumentSignature,
+    EDSAttachment,
     EDSAuthChallenge,
     DocumentTemplate,
     DocumentVersion,
@@ -844,3 +849,409 @@ class EDSAuthLoginTests(TestCase):
         stored = EDSAuthChallenge.objects.get(pk=challenge['challenge_id'])
         self.assertEqual(stored.status, 'rejected')
         self.assertIsNone(stored.user_id)
+
+
+class EDSAttachmentTests(TestCase):
+    def setUp(self):
+        self._media_dir = tempfile.mkdtemp()
+        self._media_override = override_settings(MEDIA_ROOT=self._media_dir)
+        self._media_override.enable()
+        self.addCleanup(self._media_override.disable)
+        self.addCleanup(shutil.rmtree, self._media_dir, True)
+
+        self.organization = Organization.objects.create(
+            name='Организация вложений ЭЦП',
+            bin='888888888888',
+        )
+        self.foreign_organization = Organization.objects.create(
+            name='Чужая организация вложений ЭЦП',
+            bin='899999999999',
+        )
+        self.manager = User.objects.create_user('att_manager', password='test')
+        self.expert = User.objects.create_user('att_expert', password='test')
+        self.customer_user = User.objects.create_user('att_customer', password='test')
+        self.executor_user = User.objects.create_user('att_executor', password='test')
+        self.foreign_user = User.objects.create_user('att_foreign', password='test')
+        self.operator = User.objects.create_superuser(
+            'att_operator', 'att_operator@example.com', 'test',
+        )
+        UserProfile.objects.create(
+            user=self.manager, organization=self.organization, role='org_admin',
+        )
+        UserProfile.objects.create(
+            user=self.expert, organization=self.organization, role='expert',
+        )
+        UserProfile.objects.create(
+            user=self.customer_user, organization=self.organization, role='customer',
+        )
+        UserProfile.objects.create(
+            user=self.executor_user, organization=self.organization, role='executor',
+        )
+        UserProfile.objects.create(
+            user=self.foreign_user,
+            organization=self.foreign_organization,
+            role='customer',
+        )
+
+        customer_cp = Counterparty.objects.create(
+            party_type='legal',
+            organization_name='Заказчик вложений',
+            iin_bin='810000000001',
+        )
+        executor_cp = Counterparty.objects.create(
+            party_type='legal',
+            organization_name='Исполнитель вложений',
+            iin_bin='810000000002',
+        )
+        foreign_cp = Counterparty.objects.create(
+            party_type='legal',
+            organization_name='Чужой заказчик вложений',
+            iin_bin='810000000003',
+        )
+        self.customer = Customer.objects.create(
+            counterparty=customer_cp, user=self.customer_user,
+        )
+        self.executor = Executor.objects.create(
+            counterparty=executor_cp, user=self.executor_user,
+        )
+        Customer.objects.create(counterparty=foreign_cp, user=self.foreign_user)
+
+        self.application = Application.objects.create(
+            customer=self.customer,
+            executor=self.executor,
+            title='Заявка для вложений ЭЦП',
+            description='Описание',
+            service_type='Архитектура',
+            object_name='Объект',
+            status=Application.STATUS_IN_PROGRESS,
+            created_by=self.manager,
+            organization=self.organization,
+        )
+        self.contract = Contract.objects.create(
+            application=self.application,
+            customer=self.customer,
+            executor=self.executor,
+            subject='Договор для вложений ЭЦП',
+            work_description='Работы',
+            amount='50000.00',
+            currency='KZT',
+            created_by=self.manager,
+        )
+        self.execution = WorkExecution.objects.create(
+            application=self.application,
+            contract=self.contract,
+            customer=self.customer,
+            executor=self.executor,
+            title='Выполнение для вложений ЭЦП',
+            description='Работы',
+            progress=100,
+            responsible=self.executor_user,
+        )
+        self.act = WorkCompletionAct.objects.create(
+            execution=self.execution,
+            application=self.application,
+            contract=self.contract,
+            customer=self.customer,
+            executor=self.executor,
+            description='Работы по акту',
+            amount='50000.00',
+        )
+        self.project = Project.objects.create(
+            name='Проект вложений ЭЦП',
+            object_name='Объект',
+            customer_name='Заказчик',
+            designer_name='Проектировщик',
+            location='Алматы',
+            organization=self.organization,
+            created_by=self.manager,
+        )
+        self.case = ExpertiseCase.objects.create(
+            project=self.project,
+            manager=self.manager,
+            status='completed',
+        )
+        ExpertAssignment.objects.create(
+            case=self.case,
+            expert=self.expert,
+            section='architecture',
+            status='completed',
+        )
+        self.document = Document.objects.create(
+            title='Документ для вложений ЭЦП',
+            document_number='ATT-DOC-1',
+            document_type='source',
+            file=SimpleUploadedFile(
+                'source.pdf',
+                b'%PDF-1.4 source file',
+                content_type='application/pdf',
+            ),
+            project=self.project,
+            uploaded_by=self.manager,
+        )
+        self.conclusion = Conclusion.objects.create(
+            registration_number='ATT-CONC-1',
+            project=self.project,
+            expertise_case=self.case,
+            review_result='Документация рассмотрена.',
+            final_result='positive',
+            created_by=self.manager,
+        )
+
+    def upload(
+        self,
+        username,
+        target_type,
+        target,
+        filename='signed.pdf',
+        content=b'%PDF-1.4 signed copy',
+        comment='',
+        content_type='application/pdf',
+    ):
+        self.client.logout()
+        self.client.login(username=username, password='test')
+        return self.client.post('/eds/attachments/upload/', {
+            'target_type': target_type,
+            'target_id': target.pk,
+            'file': SimpleUploadedFile(filename, content, content_type=content_type),
+            'comment': comment,
+        })
+
+    def test_customer_and_executor_attach_files_to_contract(self):
+        customer_pdf = b'%PDF-1.4 customer signed contract'
+        response = self.upload(
+            'att_customer', 'contract', self.contract,
+            filename='customer-signed.pdf',
+            content=customer_pdf,
+            comment='Скан подписанного договора',
+        )
+        self.assertEqual(response.status_code, 302)
+        customer_attachment = EDSAttachment.objects.get()
+        self.assertEqual(customer_attachment.side, EDSAttachment.SIDE_CUSTOMER)
+        self.assertEqual(customer_attachment.uploaded_by, self.customer_user)
+        self.assertEqual(customer_attachment.original_name, 'customer-signed.pdf')
+        self.assertEqual(customer_attachment.comment, 'Скан подписанного договора')
+        self.assertEqual(
+            customer_attachment.sha256,
+            hashlib.sha256(customer_pdf).hexdigest(),
+        )
+        self.assertEqual(customer_attachment.size, len(customer_pdf))
+        self.assertTrue(customer_attachment.file.name.startswith('eds_attachments/'))
+        self.assertTrue(customer_attachment.file.path.startswith(self._media_dir))
+
+        executor_docx = b'PK\x03\x04executor-signed-docx'
+        response = self.upload(
+            'att_executor', 'contract', self.contract,
+            filename='executor-signed.docx',
+            content=executor_docx,
+            content_type=(
+                'application/vnd.openxmlformats-officedocument.'
+                'wordprocessingml.document'
+            ),
+        )
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(EDSAttachment.objects.count(), 2)
+        executor_attachment = EDSAttachment.objects.get(
+            uploaded_by=self.executor_user,
+        )
+        self.assertEqual(executor_attachment.side, EDSAttachment.SIDE_EXECUTOR)
+
+        self.client.login(username='att_customer', password='test')
+        page = self.client.get(f'/contracts/{self.contract.pk}/')
+        self.assertEqual(page.status_code, 200)
+        self.assertContains(page, 'customer-signed.pdf')
+        self.assertContains(page, 'executor-signed.docx')
+        self.assertContains(page, 'Прикрепить файл к ЭЦП')
+        self.assertContains(page, 'со стороны: <strong>Заказчик</strong>')
+
+        customer_download = self.client.get(
+            f'/eds/attachments/{executor_attachment.pk}/download/',
+        )
+        self.assertEqual(customer_download.status_code, 200)
+        self.assertEqual(b''.join(customer_download.streaming_content), executor_docx)
+
+        self.client.login(username='att_executor', password='test')
+        executor_download = self.client.get(
+            f'/eds/attachments/{customer_attachment.pk}/download/',
+        )
+        self.assertEqual(executor_download.status_code, 200)
+        self.assertEqual(
+            b''.join(executor_download.streaming_content),
+            customer_pdf,
+        )
+
+    def test_act_page_allows_both_parties_and_shows_files(self):
+        response = self.upload(
+            'att_executor', 'act', self.act,
+            filename='act-executor.pdf',
+        )
+        self.assertEqual(response.status_code, 302)
+        attachment = EDSAttachment.objects.get()
+        self.assertEqual(attachment.side, EDSAttachment.SIDE_EXECUTOR)
+        page = self.client.get(f'/acts/{self.act.pk}/')
+        self.assertEqual(page.status_code, 200)
+        self.assertContains(page, 'act-executor.pdf')
+        self.assertContains(page, 'Файлы сторон (ЭЦП)')
+
+    def test_foreign_user_cannot_upload_download_or_delete_contract_attachment(self):
+        self.upload('att_customer', 'contract', self.contract)
+        attachment = EDSAttachment.objects.get()
+
+        self.client.logout()
+        self.client.login(username='att_foreign', password='test')
+        upload = self.client.post('/eds/attachments/upload/', {
+            'target_type': 'contract',
+            'target_id': self.contract.pk,
+            'file': SimpleUploadedFile(
+                'foreign.pdf', b'%PDF-1.4 foreign', content_type='application/pdf',
+            ),
+        })
+        self.assertEqual(upload.status_code, 403)
+        download = self.client.get(f'/eds/attachments/{attachment.pk}/download/')
+        self.assertEqual(download.status_code, 403)
+        delete = self.client.post(f'/eds/attachments/{attachment.pk}/delete/')
+        self.assertEqual(delete.status_code, 403)
+        self.assertEqual(EDSAttachment.objects.count(), 1)
+
+        self.client.logout()
+        anonymous = self.client.get(f'/eds/attachments/{attachment.pk}/download/')
+        self.assertEqual(anonymous.status_code, 302)
+        self.assertIn('/login/', anonymous['Location'])
+
+    def test_invalid_files_are_rejected(self):
+        bad_signature = self.upload(
+            'att_customer', 'contract', self.contract,
+            filename='fake.pdf', content=b'not a pdf at all',
+        )
+        self.assertEqual(bad_signature.status_code, 302)
+        self.assertEqual(EDSAttachment.objects.count(), 0)
+
+        bad_extension = self.upload(
+            'att_customer', 'contract', self.contract,
+            filename='malware.exe', content=b'MZ-test',
+            content_type='application/octet-stream',
+        )
+        self.assertEqual(bad_extension.status_code, 302)
+        self.assertEqual(EDSAttachment.objects.count(), 0)
+
+        self.client.login(username='att_customer', password='test')
+        without_file = self.client.post('/eds/attachments/upload/', {
+            'target_type': 'contract',
+            'target_id': self.contract.pk,
+            'comment': 'Без файла',
+        })
+        self.assertEqual(without_file.status_code, 302)
+        self.assertEqual(EDSAttachment.objects.count(), 0)
+
+    def test_owner_attaches_files_to_document_and_conclusion(self):
+        response = self.upload(
+            'att_manager', 'document', self.document,
+            filename='owner-signed.pdf',
+        )
+        self.assertEqual(response.status_code, 302)
+        document_attachment = EDSAttachment.objects.get()
+        self.assertEqual(document_attachment.side, EDSAttachment.SIDE_OWNER)
+        page = self.client.get(f'/documents/{self.document.pk}/')
+        self.assertEqual(page.status_code, 200)
+        self.assertContains(page, 'owner-signed.pdf')
+        self.assertContains(page, 'Владелец документа')
+
+        response = self.upload(
+            'att_manager', 'conclusion', self.conclusion,
+            filename='conclusion-owner.pdf',
+        )
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(EDSAttachment.objects.count(), 2)
+        preview = self.client.get(f'/conclusions/{self.conclusion.pk}/preview/')
+        self.assertEqual(preview.status_code, 200)
+        self.assertContains(preview, 'conclusion-owner.pdf')
+
+        self.client.login(username='att_expert', password='test')
+        expert_page = self.client.get(f'/documents/{self.document.pk}/')
+        self.assertEqual(expert_page.status_code, 200)
+        self.assertContains(expert_page, 'owner-signed.pdf')
+        self.assertNotContains(expert_page, 'Прикрепить файл к ЭЦП')
+        expert_download = self.client.get(
+            f'/eds/attachments/{document_attachment.pk}/download/',
+        )
+        self.assertEqual(expert_download.status_code, 200)
+        expert_upload = self.client.post('/eds/attachments/upload/', {
+            'target_type': 'document',
+            'target_id': self.document.pk,
+            'file': SimpleUploadedFile(
+                'expert.pdf', b'%PDF-1.4 expert', content_type='application/pdf',
+            ),
+        })
+        self.assertEqual(expert_upload.status_code, 403)
+
+        self.upload('att_customer', 'document', self.document)
+        self.assertEqual(EDSAttachment.objects.count(), 2)
+
+    def test_uploader_and_operator_can_delete_attachment(self):
+        self.upload('att_customer', 'contract', self.contract)
+        customer_attachment = EDSAttachment.objects.get()
+        stored_path = customer_attachment.file.path
+        self.assertTrue(os.path.exists(stored_path))
+
+        foreign_delete = None
+        self.client.logout()
+        self.client.login(username='att_executor', password='test')
+        foreign_delete = self.client.post(
+            f'/eds/attachments/{customer_attachment.pk}/delete/',
+        )
+        self.assertEqual(foreign_delete.status_code, 403)
+
+        self.client.login(username='att_customer', password='test')
+        own_delete = self.client.post(
+            f'/eds/attachments/{customer_attachment.pk}/delete/',
+        )
+        self.assertEqual(own_delete.status_code, 302)
+        self.assertFalse(EDSAttachment.objects.filter(pk=customer_attachment.pk).exists())
+        self.assertFalse(os.path.exists(stored_path))
+
+        self.upload('att_executor', 'contract', self.contract)
+        second = EDSAttachment.objects.get()
+        self.client.logout()
+        self.client.login(username='att_operator', password='test')
+        operator_delete = self.client.post(
+            f'/eds/attachments/{second.pk}/delete/',
+        )
+        self.assertEqual(operator_delete.status_code, 302)
+        self.assertEqual(EDSAttachment.objects.count(), 0)
+
+    def test_attachment_links_to_latest_signature_operation(self):
+        for status in (
+            Contract.STATUS_PREPARED,
+            Contract.STATUS_REVIEW,
+            Contract.STATUS_AWAITING_CUSTOMER,
+        ):
+            self.contract.status = status
+            self.contract.save(update_fields=['status', 'updated_at'])
+        self.client.login(username='att_customer', password='test')
+        prepared = self.client.post('/eds/prepare/', {
+            'target_type': 'contract',
+            'target_id': self.contract.pk,
+        })
+        self.assertEqual(prepared.status_code, 200)
+        operation_id = prepared.json()['operation_id']
+
+        early = self.upload(
+            'att_executor', 'contract', self.contract,
+            filename='executor-before-customer-sign.pdf',
+        )
+        self.assertEqual(early.status_code, 302)
+        early_attachment = EDSAttachment.objects.get(
+            uploaded_by=self.executor_user,
+        )
+        self.assertIsNone(early_attachment.signature_id)
+
+        response = self.upload(
+            'att_customer', 'contract', self.contract,
+            filename='customer-after-prepare.pdf',
+        )
+        self.assertEqual(response.status_code, 302)
+        customer_attachment = EDSAttachment.objects.get(
+            uploaded_by=self.customer_user,
+        )
+        self.assertEqual(customer_attachment.signature_id, operation_id)
+        page = self.client.get(f'/contracts/{self.contract.pk}/')
+        self.assertContains(page, f'Связано с подписью #{operation_id}')

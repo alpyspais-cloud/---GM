@@ -33,6 +33,7 @@
 
 - `core/upload_security.py` проверяет: размер, расширение, MIME-тип (по расширению и заявленному браузером) и сигнатуру (магические байты): `%PDF-`, OLE `D0 CF 11 E0`, ZIP `PK` для DOCX/XLSX, JPEG `FF D8 FF`, PNG `89 50 4E 47`.
 - Документы (`Document`): до 10 МБ, PDF/DOC/DOCX/XLS/XLSX/JPG/JPEG/PNG — через `core.upload_security.validate_uploaded_file`.
+- Файлы сторон в блоке ЭЦП (`EDSAttachment`): до 25 МБ, PDF/DOC/DOCX/XLS/XLSX/TXT/JPG/JPEG/PNG — через `core.upload_security.validate_uploaded_file`; сторона определяется на сервере, файл хранится с UUID-именем и SHA-256, скачивание — только участникам/уполномоченным ролям, удаление — автору или оператору.
 - Результаты выполнения работ (`WorkExecutionAttachment`, форма `WorkExecutionAttachmentForm`): до 25 МБ, PDF/DOC/DOCX/XLS/XLSX/TXT/JPG/JPEG/PNG — через `core.upload_security.validate_uploaded_file`.
 - Вложения чатов и техподдержки (`MessageAttachment`, `SupportAttachment`): до 25 МБ, изображения (JPG/PNG/GIF/WebP), видео (MP4/WebM) и документы (PDF/DOC/DOCX/XLS/XLSX/TXT); размер, расширение, MIME-тип и сигнатура проверяются в `clean()` соответствующих моделей по тем же принципам.
 - `DATA_UPLOAD_MAX_MEMORY_SIZE = 30 МБ`; nginx `client_max_body_size 30m`.

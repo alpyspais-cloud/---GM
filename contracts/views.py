@@ -380,7 +380,9 @@ def contract_detail(request, pk):
             return handle_contract_action(request, contract, action)
 
     from documents.eds import can_sign as can_sign_eds
-    return render(request, 'contracts/contract_detail.html', {
+    from documents.views import eds_attachment_context
+
+    context = {
         'page_title': contract.registration_number,
         'active_nav': 'contracts',
         'contract': contract,
@@ -389,7 +391,9 @@ def contract_detail(request, pk):
         'can_customer_act': can_customer_act(request, contract),
         'can_executor_act': can_executor_act(request, contract),
         'can_sign_eds': can_sign_eds(request, contract),
-    })
+    }
+    context.update(eds_attachment_context(request, 'contract', contract))
+    return render(request, 'contracts/contract_detail.html', context)
 
 
 def handle_contract_action(request, contract, action):

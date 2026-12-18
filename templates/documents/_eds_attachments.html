@@ -1,0 +1,38 @@
+<div class="description-block eds-attachments">
+    <strong>Файлы сторон (ЭЦП):</strong>
+    {% if eds_attachments %}
+    <ul class="eds-attachment-list">
+        {% for attachment in eds_attachments %}
+        <li class="eds-attachment-item">
+            <div>
+                <span class="status-badge">{{ attachment.get_side_display }}</span>
+                <a class="table-link" href="{% url 'eds_attachment_download' attachment.pk %}">{{ attachment.original_name }}</a>
+                <small class="cell-subtitle">{{ attachment.uploaded_by.get_full_name|default:attachment.uploaded_by.username }} • {{ attachment.created_at|date:"d.m.Y H:i" }} • {{ attachment.size|filesizeformat }} • SHA-256: {{ attachment.sha256|slice:":12" }}…</small>
+                {% if attachment.comment %}<small class="cell-subtitle">{{ attachment.comment }}</small>{% endif %}
+                {% if attachment.signature %}<small class="cell-subtitle">Связано с подписью #{{ attachment.signature.pk }} ({{ attachment.signature.get_status_display }})</small>{% endif %}
+            </div>
+            {% if attachment.uploaded_by_id == request.user.id or request.user.is_superuser or request.user.profile.role == 'operator' %}
+            <form method="post" action="{% url 'eds_attachment_delete' attachment.pk %}" class="inline-form">
+                {% csrf_token %}
+                <button type="submit" class="secondary-button">Удалить</button>
+            </form>
+            {% endif %}
+        </li>
+        {% endfor %}
+    </ul>
+    {% else %}
+    <p>Файлы сторон ещё не добавлены.</p>
+    {% endif %}
+    {% if can_upload_eds_attachment %}
+    <form method="post" action="{% url 'eds_attachment_upload' %}" enctype="multipart/form-data" class="side-form eds-attachment-form">
+        {% csrf_token %}
+        <input type="hidden" name="target_type" value="{{ eds_target_type }}">
+        <input type="hidden" name="target_id" value="{{ eds_target_id }}">
+        <label for="edsAttachmentFile-{{ eds_target_type }}-{{ eds_target_id }}">Добавить файл со стороны: <strong>{{ eds_upload_side_label }}</strong></label>
+        <input type="file" id="edsAttachmentFile-{{ eds_target_type }}-{{ eds_target_id }}" name="file" required accept=".pdf,.doc,.docx,.xls,.xlsx,.txt,.jpg,.jpeg,.png">
+        <input type="text" name="comment" maxlength="500" placeholder="Комментарий к файлу (необязательно)">
+        <button type="submit" class="secondary-button">Прикрепить файл к ЭЦП</button>
+        <small class="field-help">PDF, DOC/DOCX, XLS/XLSX, TXT, JPG/PNG до 25 МБ. Файл виден только участникам и уполномоченным ролям; содержимое проверяется по сигнатуре.</small>
+    </form>
+    {% endif %}
+</div>

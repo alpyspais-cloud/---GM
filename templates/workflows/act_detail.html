@@ -19,5 +19,6 @@
 {% endif %}
 {% if can_manage and act.status == 'signed' %}<form method="post" class="side-form">{% csrf_token %}<input type="hidden" name="action" value="complete"><button class="primary-button" type="submit">Завершить АВР</button></form>{% endif %}
 <div class="description-block"><strong>Подпись заказчика:</strong><p>{{ act.customer_signed_at|date:"d.m.Y H:i"|default:"Не подписан" }}</p><strong>Подпись исполнителя:</strong><p>{{ act.executor_signed_at|date:"d.m.Y H:i"|default:"Не подписан" }}</p></div>
+{% include 'documents/_eds_attachments.html' %}
 </aside></section>
 {% endblock %}

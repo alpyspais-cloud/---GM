@@ -9,7 +9,12 @@ from django.contrib.contenttypes.models import ContentType
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.utils import timezone
 
-from .models import DocumentSignature, EDSAuthChallenge, SignatureAuditLog
+from .models import (
+    DocumentSignature,
+    EDSAttachment,
+    EDSAuthChallenge,
+    SignatureAuditLog,
+)
 
 
 class VerificationUnavailable(Exception):
@@ -866,3 +871,126 @@ def verify_auth_external(challenge, signature_data, certificate):
         'verification_result',
     ])
     return verified, reason
+
+
+TARGET_TYPE_BY_MODEL = {
+    'Contract': 'contract',
+    'WorkCompletionAct': 'act',
+    'Document': 'document',
+    'Conclusion': 'conclusion',
+}
+
+TARGET_URL_BY_TYPE = {
+    'contract': 'contract_detail',
+    'act': 'act_detail',
+    'document': 'document_detail',
+    'conclusion': 'conclusion_preview',
+}
+
+
+def get_eds_target_type_key(target):
+    if target is None:
+        return None
+    return TARGET_TYPE_BY_MODEL.get(target.__class__.__name__)
+
+
+def get_eds_attachment_side(user, target_type, target):
+    """Определяет сторону, со стороны которой пользователь может добавить файл.
+
+    Для договора/АВР это заказчик или исполнитель (стороны сделки), для
+    документа/заключения — владелец документа (загрузивший/уполномоченная роль).
+    Системный администратор может добавить файл как владелец.
+    """
+    if not user or not getattr(user, 'is_authenticated', False):
+        return None
+    profile = getattr(user, 'profile', None)
+    role = profile.role if profile else ''
+    is_operator_user = bool(user.is_superuser or role == 'operator')
+
+    if target_type == 'contract':
+        side = get_contract_side(user, target)
+        if side:
+            return side
+        return EDSAttachment.SIDE_OWNER if is_operator_user else None
+    if target_type == 'act':
+        side = get_act_side(user, target)
+        if side:
+            return side
+        return EDSAttachment.SIDE_OWNER if is_operator_user else None
+    if target_type == 'document':
+        if is_operator_user or role in ('org_admin', 'manager'):
+            return EDSAttachment.SIDE_OWNER
+        if getattr(target, 'uploaded_by_id', None) == user.id:
+            return EDSAttachment.SIDE_OWNER
+        return None
+    if target_type == 'conclusion':
+        if is_operator_user or role in ('org_admin', 'manager'):
+            return EDSAttachment.SIDE_OWNER
+        return None
+    return None
+
+
+def get_eds_attachments(target):
+    if target is None:
+        return EDSAttachment.objects.none()
+    ct = ContentType.objects.get_for_model(target, for_concrete_model=False)
+    return (
+        EDSAttachment.objects.filter(content_type=ct, object_id=target.pk)
+        .select_related('uploaded_by', 'signature')
+        .order_by('-created_at')
+    )
+
+
+def get_eds_target_url(target_type, target, fallback='/dashboard/'):
+    from django.urls import reverse
+
+    route = TARGET_URL_BY_TYPE.get(target_type)
+    if route and target is not None and getattr(target, 'pk', None):
+        return reverse(route, args=[target.pk])
+    return fallback
+
+
+def save_eds_attachment(user, target_type, target, side, uploaded_file, comment=''):
+    """Проверяет и сохраняет файл стороны в блоке ЭЦП."""
+    import os
+
+    original_name = os.path.basename(
+        getattr(uploaded_file, 'name', '') or 'file'
+    )[:255]
+    hasher = hashlib.sha256()
+    try:
+        uploaded_file.seek(0)
+    except (AttributeError, OSError):
+        pass
+    for chunk in uploaded_file.chunks():
+        hasher.update(chunk)
+    try:
+        uploaded_file.seek(0)
+    except (AttributeError, OSError):
+        pass
+    size = getattr(uploaded_file, 'size', 0) or 0
+    ct = ContentType.objects.get_for_model(target, for_concrete_model=False)
+    signature = (
+        DocumentSignature.objects.filter(
+            content_type=ct,
+            object_id=target.pk,
+            signer=user,
+        )
+        .order_by('-requested_at')
+        .first()
+    )
+    attachment = EDSAttachment(
+        content_type=ct,
+        object_id=target.pk,
+        signature=signature,
+        side=side,
+        uploaded_by=user,
+        file=uploaded_file,
+        original_name=original_name,
+        comment=(comment or '').strip()[:500],
+        size=size,
+        sha256=hasher.hexdigest(),
+    )
+    attachment.full_clean()
+    attachment.save()
+    return attachment

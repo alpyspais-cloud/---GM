@@ -15,8 +15,9 @@
 </section>
 <section class="detail-grid">
     <article class="panel detail-main">
-        <div class="panel-header"><div><span class="eyebrow">Реестр проектной документации</span><h2>{{ project.name }}</h2></div><span class="status-badge status-{{ project.status }}">{{ project.get_status_display }}</span></div>
+        <div class="panel-header"><div><span class="eyebrow">Реестр проектной документации{% if project.number %} • {{ project.number }}{% endif %}</span><h2>{{ project.name }}</h2></div><span class="status-badge status-{{ project.status }}">{{ project.get_status_display }}</span></div>
         <dl class="detail-list">
+            <div><dt>Номер проекта</dt><dd><strong>{{ project.number }}</strong></dd></div>
             <div><dt>Объект строительства</dt><dd>{{ project.object_name }}</dd></div>
             <div><dt>Заказчик</dt><dd>{{ project.customer_name }}</dd></div>
             <div><dt>Проектировщик</dt><dd>{{ project.designer_name }}</dd></div>

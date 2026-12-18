@@ -34,7 +34,7 @@
         <div class="panel-header"><div><span class="eyebrow">Реестр</span><h2>Последние проекты</h2></div><a href="{% url 'project_list' %}" class="text-link">Все проекты →</a></div>
         {% if recent_projects %}
         <div class="table-wrap"><table><thead><tr><th>Проект</th><th>Организация</th><th>Статус</th><th>Дата</th></tr></thead><tbody>
-        {% for project in recent_projects %}<tr><td><a class="table-link" href="{% url 'project_detail' project.pk %}">{{ project.name }}</a></td><td>{{ project.organization.name }}</td><td><span class="status-badge status-{{ project.status }}">{{ project.get_status_display }}</span></td><td>{{ project.created_at|date:"d.m.Y" }}</td></tr>{% endfor %}
+        {% for project in recent_projects %}<tr><td><a class="table-link" href="{% url 'project_detail' project.pk %}">{{ project.name }}</a><small class="cell-subtitle">{{ project.number }}</small></td><td>{{ project.organization.name }}</td><td><span class="status-badge status-{{ project.status }}">{{ project.get_status_display }}</span></td><td>{{ project.created_at|date:"d.m.Y" }}</td></tr>{% endfor %}
         </tbody></table></div>
         {% else %}<div class="empty-state"><span>▣</span><strong>Проектов пока нет</strong><p>Создайте первый проект в реестре.</p></div>{% endif %}
     </article>

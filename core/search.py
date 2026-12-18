@@ -262,7 +262,8 @@ def search_results(request, query):
         ))
 
     projects = scoped_projects(request).filter(
-        Q(name__icontains=query)
+        Q(number__icontains=query)
+        | Q(name__icontains=query)
         | Q(object_name__icontains=query)
         | Q(location__icontains=query)
         | Q(customer_name__icontains=query)
@@ -271,7 +272,7 @@ def search_results(request, query):
     )[:200]
     for item in projects:
         results.append(result_item(
-            'project', item.name, item.uid.hex,
+            'project', item.name, item.number,
             item.created_at, item.get_status_display(),
             item.object_name,
             reverse('project_detail', args=[item.pk]),
@@ -283,7 +284,8 @@ def search_results(request, query):
     ).filter(
         project__in=scoped_projects(request),
     ).filter(
-        Q(project__name__icontains=query)
+        Q(project__number__icontains=query)
+        | Q(project__name__icontains=query)
         | Q(description__icontains=query)
         | Q(status__icontains=query)
         | Q(status__in=case_statuses)

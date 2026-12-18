@@ -2,18 +2,18 @@
 {% block content %}
 <section class="toolbar">
     <form class="filters" method="get">
-        <input type="search" name="q" value="{{ request.GET.q }}" placeholder="Поиск по названию или объекту">
+        <input type="search" name="q" value="{{ request.GET.q }}" placeholder="Поиск по номеру, названию или объекту">
         <select name="status"><option value="">Все статусы</option>{% for value,label in status_choices %}<option value="{{ value }}" {% if request.GET.status == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>
         <select name="organization"><option value="">Все организации</option>{% for organization in organizations %}<option value="{{ organization.pk }}" {% if request.GET.organization == organization.pk|stringformat:"s" %}selected{% endif %}>{{ organization.name }}</option>{% endfor %}</select>
-        <select name="sort"><option value="-created_at" {% if request.GET.sort != 'created_at' and request.GET.sort != 'name' and request.GET.sort != '-name' %}selected{% endif %}>Сначала новые</option><option value="created_at" {% if request.GET.sort == 'created_at' %}selected{% endif %}>Сначала старые</option><option value="name" {% if request.GET.sort == 'name' %}selected{% endif %}>По названию А–Я</option><option value="-name" {% if request.GET.sort == '-name' %}selected{% endif %}>По названию Я–А</option></select>
+        <select name="sort"><option value="-created_at" {% if request.GET.sort != 'created_at' and request.GET.sort != 'name' and request.GET.sort != '-name' and request.GET.sort != 'number' and request.GET.sort != '-number' %}selected{% endif %}>Сначала новые</option><option value="created_at" {% if request.GET.sort == 'created_at' %}selected{% endif %}>Сначала старые</option><option value="number" {% if request.GET.sort == 'number' %}selected{% endif %}>По номеру ↑</option><option value="-number" {% if request.GET.sort == '-number' %}selected{% endif %}>По номеру ↓</option><option value="name" {% if request.GET.sort == 'name' %}selected{% endif %}>По названию А–Я</option><option value="-name" {% if request.GET.sort == '-name' %}selected{% endif %}>По названию Я–А</option></select>
         <button class="secondary-button" type="submit">Применить</button>
     </form>
     <a class="primary-button" href="{% url 'project_create' %}">+ Новый проект</a>
 </section>
 <section class="panel">
     {% if projects %}
-    <div class="table-wrap"><table><thead><tr><th>Проект</th><th>Объект</th><th>Организация</th><th>Статус</th><th>Дата регистрации</th><th></th></tr></thead><tbody>
-    {% for project in projects %}<tr><td><strong>{{ project.name }}</strong><small class="cell-subtitle">{{ project.uid|slice:":8" }}</small></td><td>{{ project.object_name }}</td><td>{{ project.organization.name }}</td><td><span class="status-badge status-{{ project.status }}">{{ project.get_status_display }}</span></td><td>{{ project.created_at|date:"d.m.Y" }}</td><td><a class="row-action" href="{% url 'project_detail' project.pk %}">Открыть →</a></td></tr>{% endfor %}
+    <div class="table-wrap"><table><thead><tr><th>Номер</th><th>Проект</th><th>Объект</th><th>Организация</th><th>Статус</th><th>Дата регистрации</th><th></th></tr></thead><tbody>
+    {% for project in projects %}<tr><td><strong>{{ project.number }}</strong></td><td><strong>{{ project.name }}</strong><small class="cell-subtitle">{{ project.uid|slice:":8" }}</small></td><td>{{ project.object_name }}</td><td>{{ project.organization.name }}</td><td><span class="status-badge status-{{ project.status }}">{{ project.get_status_display }}</span></td><td>{{ project.created_at|date:"d.m.Y" }}</td><td><a class="row-action" href="{% url 'project_detail' project.pk %}">Открыть →</a></td></tr>{% endfor %}
     </tbody></table></div>
     {% else %}
     <div class="empty-state"><span>▣</span><strong>Проекты не найдены</strong><p>Измените параметры поиска или создайте новый проект.</p><a class="primary-button" href="{% url 'project_create' %}">Создать проект</a></div>
