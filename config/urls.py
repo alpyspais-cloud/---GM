@@ -126,6 +126,7 @@ urlpatterns = [
     path('eds/attachments/upload/', document_views.eds_attachment_upload, name='eds_attachment_upload'),
     path('eds/attachments/<int:pk>/download/', document_views.eds_attachment_download, name='eds_attachment_download'),
     path('eds/attachments/<int:pk>/delete/', document_views.eds_attachment_delete, name='eds_attachment_delete'),
+    path('eds/signature/<int:pk>/download/', document_views.eds_signature_download, name='eds_signature_download'),
     path('eds/history/<str:target_type>/<int:target_id>/', document_views.eds_history, name='eds_history'),
     path('eds/auth/challenge/', document_views.eds_auth_challenge, name='eds_auth_challenge'),
     path('eds/auth/verify/', document_views.eds_auth_verify, name='eds_auth_verify'),

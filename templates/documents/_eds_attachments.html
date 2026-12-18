@@ -9,7 +9,20 @@
                 <a class="table-link" href="{% url 'eds_attachment_download' attachment.pk %}">{{ attachment.original_name }}</a>
                 <small class="cell-subtitle">{{ attachment.uploaded_by.get_full_name|default:attachment.uploaded_by.username }} • {{ attachment.created_at|date:"d.m.Y H:i" }} • {{ attachment.size|filesizeformat }} • SHA-256: {{ attachment.sha256|slice:":12" }}…</small>
                 {% if attachment.comment %}<small class="cell-subtitle">{{ attachment.comment }}</small>{% endif %}
-                {% if attachment.signature %}<small class="cell-subtitle">Связано с подписью #{{ attachment.signature.pk }} ({{ attachment.signature.get_status_display }})</small>{% endif %}
+                {% if attachment.signed_file_operation %}
+                <small class="cell-subtitle"><strong>Файл подписан ЭЦП</strong>: {{ attachment.signed_file_operation.signed_at|date:"d.m.Y H:i" }}{% if attachment.signed_file_operation.certificate_subject %} • {{ attachment.signed_file_operation.certificate_subject }}{% endif %} • <a class="table-link" href="{% url 'eds_signature_download' attachment.signed_file_operation.pk %}">Скачать файл подписи (.sig)</a></small>
+                {% elif attachment.latest_file_operation %}
+                <small class="field-error">Подписание файла: {{ attachment.latest_file_operation.get_status_display }}{% if attachment.latest_file_operation.failure_reason %} — {{ attachment.latest_file_operation.failure_reason }}{% endif %}</small>
+                {% endif %}
+                {% if attachment.signature and not attachment.signed_file_operation %}
+                <small class="cell-subtitle">Связано с подписью #{{ attachment.signature.pk }} ({{ attachment.signature.get_status_display }})</small>
+                {% endif %}
+                {% if attachment.can_sign_file %}
+                <div class="eds-sign-block eds-attachment-sign">
+                    <button class="secondary-button eds-sign-button" type="button" data-target-type="{{ eds_target_type }}" data-target-id="{{ eds_target_id }}" data-attachment-id="{{ attachment.pk }}">Подписать файл ЭЦП</button>
+                    <div class="eds-sign-result" data-eds-result></div>
+                </div>
+                {% endif %}
             </div>
             {% if attachment.uploaded_by_id == request.user.id or request.user.is_superuser or request.user.profile.role == 'operator' %}
             <form method="post" action="{% url 'eds_attachment_delete' attachment.pk %}" class="inline-form">
@@ -32,7 +45,7 @@
         <input type="file" id="edsAttachmentFile-{{ eds_target_type }}-{{ eds_target_id }}" name="file" required accept=".pdf,.doc,.docx,.xls,.xlsx,.txt,.jpg,.jpeg,.png">
         <input type="text" name="comment" maxlength="500" placeholder="Комментарий к файлу (необязательно)">
         <button type="submit" class="secondary-button">Прикрепить файл к ЭЦП</button>
-        <small class="field-help">PDF, DOC/DOCX, XLS/XLSX, TXT, JPG/PNG до 25 МБ. Файл виден только участникам и уполномоченным ролям; содержимое проверяется по сигнатуре.</small>
+        <small class="field-help">PDF, DOC/DOCX, XLS/XLSX, TXT, JPG/PNG до 25 МБ. Файл виден только участникам и уполномоченным ролям; содержимое проверяется по сигнатуре. Автор файла может подписать загруженный файл ЭЦП через NCALayer, после чего в карточке появится результат проверки и файл подписи.</small>
     </form>
     {% endif %}
 </div>

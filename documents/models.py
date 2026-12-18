@@ -394,6 +394,14 @@ class DocumentSignature(models.Model):
     )
     object_id = models.PositiveIntegerField()
     target = GenericForeignKey('content_type', 'object_id')
+    attachment = models.ForeignKey(
+        'EDSAttachment',
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name='sign_operations',
+        verbose_name='Вложенный файл',
+    )
     signer = models.ForeignKey(
         User,
         on_delete=models.PROTECT,

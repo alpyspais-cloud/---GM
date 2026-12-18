@@ -318,11 +318,12 @@
         return;
       }
 
-      show('Подготовка операции подписания...');
+      show(button.dataset.attachmentId ? 'Подготовка операции подписания файла...' : 'Подготовка операции подписания...');
       const csrfToken = getCsrfToken();
       const form = new FormData();
       form.append('target_type', button.dataset.targetType);
       form.append('target_id', button.dataset.targetId);
+      if (button.dataset.attachmentId) form.append('attachment_id', button.dataset.attachmentId);
       let prepared;
       try {
         const response = await fetch('/eds/prepare/', {

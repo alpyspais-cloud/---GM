@@ -1,3 +1,4 @@
+import base64
 import hashlib
 import json
 import os
@@ -13,7 +14,7 @@ from accounts.models import Organization, UserProfile
 from expertise.models import ExpertAssignment, ExpertiseCase
 from projects.models import Project
 from applications.models import Application
-from contracts.models import Contract
+from contracts.models import Contract, ContractSignature
 from counterparties.models import Counterparty, Customer, Executor
 from workflows.models import WorkCompletionAct, WorkExecution
 from .models import (
@@ -1255,3 +1256,287 @@ class EDSAttachmentTests(TestCase):
         self.assertEqual(customer_attachment.signature_id, operation_id)
         page = self.client.get(f'/contracts/{self.contract.pk}/')
         self.assertContains(page, f'Связано с подписью #{operation_id}')
+
+    @override_settings(NCU_SIGNATURE_VERIFIER_URL='https://verifier.test/verify')
+    def test_uploader_signs_attached_file_with_official_verifier(self):
+        original_contract_status = self.contract.status
+        file_content = b'%PDF-1.4 customer scan for file EDS'
+        self.upload(
+            'att_customer', 'contract', self.contract,
+            filename='customer-scan.pdf', content=file_content,
+        )
+        attachment = EDSAttachment.objects.get()
+        prepared = self.client.post('/eds/prepare/', {
+            'target_type': 'contract',
+            'target_id': self.contract.pk,
+            'attachment_id': attachment.pk,
+        })
+        self.assertEqual(prepared.status_code, 200)
+        data = prepared.json()
+        self.assertEqual(base64.b64decode(data['data_to_sign']), file_content)
+        self.assertEqual(
+            data['document_hash'],
+            hashlib.sha256(file_content).hexdigest(),
+        )
+        self.assertEqual(data['attachment_id'], attachment.pk)
+        self.assertEqual(data['file_name'], 'customer-scan.pdf')
+        operation = DocumentSignature.objects.get(pk=data['operation_id'])
+        self.assertEqual(operation.attachment_id, attachment.pk)
+        self.assertEqual(operation.document_hash, attachment.sha256)
+
+        cms_base64 = base64.b64encode(b'fake-cms-signature-bytes').decode('ascii')
+        verifier_response = {
+            'verified': True,
+            'nonce': operation.nonce,
+            'document_hash': operation.document_hash,
+            'certificate': {
+                'subject': 'CN=Заказчик Тест',
+                'iin_bin': '123456789012',
+                'serial': '777',
+            },
+        }
+        with patch(
+            'urllib.request.urlopen',
+            return_value=FakeAuthVerifierResponse(verifier_response),
+        ) as mocked:
+            verify = self.client.post('/eds/verify/', {
+                'operation_id': operation.pk,
+                'signature': cms_base64,
+                'certificate': '{}',
+            })
+        self.assertEqual(verify.status_code, 200)
+        self.assertTrue(verify.json()['verified'])
+        sent = json.loads(mocked.call_args[0][0].data.decode('utf-8'))
+        self.assertEqual(sent['document_hash'], attachment.sha256)
+        self.assertEqual(sent['nonce'], operation.nonce)
+
+        operation.refresh_from_db()
+        attachment.refresh_from_db()
+        self.contract.refresh_from_db()
+        self.assertEqual(operation.status, DocumentSignature.STATUS_SIGNED)
+        self.assertEqual(attachment.signature_id, operation.pk)
+        self.assertEqual(
+            operation.certificate_subject,
+            'CN=Заказчик Тест',
+        )
+        self.assertEqual(self.contract.status, original_contract_status)
+        self.assertFalse(
+            ContractSignature.objects.filter(
+                contract=self.contract,
+                status=ContractSignature.STATUS_SIGNED,
+            ).exists()
+        )
+
+        page = self.client.get(f'/contracts/{self.contract.pk}/')
+        self.assertEqual(page.status_code, 200)
+        self.assertContains(page, 'Файл подписан ЭЦП')
+        self.assertContains(page, 'Скачать файл подписи (.sig)')
+        self.assertNotContains(page, 'Подписать файл ЭЦП')
+
+        download = self.client.get(f'/eds/signature/{operation.pk}/download/')
+        self.assertEqual(download.status_code, 200)
+        self.assertEqual(
+            download['Content-Type'], 'application/pkcs7-signature',
+        )
+        self.assertEqual(download.content, b'fake-cms-signature-bytes')
+        self.assertIn('attachment;', download['Content-Disposition'])
+
+        again = self.client.post('/eds/prepare/', {
+            'target_type': 'contract',
+            'target_id': self.contract.pk,
+            'attachment_id': attachment.pk,
+        })
+        self.assertEqual(again.status_code, 403)
+        self.assertIn('уже подписан', again.json()['error'])
+
+        self.client.logout()
+        self.client.login(username='att_executor', password='test')
+        executor_download = self.client.get(
+            f'/eds/signature/{operation.pk}/download/',
+        )
+        self.assertEqual(executor_download.status_code, 200)
+        self.assertEqual(executor_download.content, b'fake-cms-signature-bytes')
+
+        self.client.logout()
+        self.client.login(username='att_foreign', password='test')
+        foreign_download = self.client.get(
+            f'/eds/signature/{operation.pk}/download/',
+        )
+        self.assertEqual(foreign_download.status_code, 403)
+
+        self.client.logout()
+        anonymous_download = self.client.get(
+            f'/eds/signature/{operation.pk}/download/',
+        )
+        self.assertEqual(anonymous_download.status_code, 302)
+        self.assertIn('/login/', anonymous_download['Location'])
+
+    def test_only_uploader_can_sign_attached_file(self):
+        self.upload(
+            'att_customer', 'contract', self.contract,
+            filename='customer-only.pdf',
+        )
+        attachment = EDSAttachment.objects.get()
+        for username in ('att_executor', 'att_foreign', 'att_manager'):
+            self.client.logout()
+            self.client.login(username=username, password='test')
+            response = self.client.post('/eds/prepare/', {
+                'target_type': 'contract',
+                'target_id': self.contract.pk,
+                'attachment_id': attachment.pk,
+            })
+            self.assertEqual(response.status_code, 403, username)
+        self.assertEqual(DocumentSignature.objects.count(), 0)
+
+        self.client.logout()
+        self.client.login(username='att_customer', password='test')
+        wrong_target = self.client.post('/eds/prepare/', {
+            'target_type': 'act',
+            'target_id': self.act.pk,
+            'attachment_id': attachment.pk,
+        })
+        self.assertEqual(wrong_target.status_code, 404)
+        self.assertEqual(DocumentSignature.objects.count(), 0)
+
+    @override_settings(NCU_SIGNATURE_VERIFIER_URL='https://verifier.test/verify')
+    def test_failed_file_verification_does_not_change_contract_status(self):
+        original_contract_status = self.contract.status
+        self.upload(
+            'att_customer', 'contract', self.contract,
+            filename='bad-scan.pdf',
+        )
+        attachment = EDSAttachment.objects.get()
+        prepared = self.client.post('/eds/prepare/', {
+            'target_type': 'contract',
+            'target_id': self.contract.pk,
+            'attachment_id': attachment.pk,
+        }).json()
+        operation = DocumentSignature.objects.get(pk=prepared['operation_id'])
+        verifier_response = {
+            'verified': False,
+            'nonce': operation.nonce,
+            'document_hash': operation.document_hash,
+            'reason': 'Подпись не обнаружена.',
+        }
+        with patch(
+            'urllib.request.urlopen',
+            return_value=FakeAuthVerifierResponse(verifier_response),
+        ):
+            verify = self.client.post('/eds/verify/', {
+                'operation_id': operation.pk,
+                'signature': 'ZmFrZS1jbXM=',
+                'certificate': '{}',
+            })
+        self.assertEqual(verify.status_code, 200)
+        self.assertFalse(verify.json()['verified'])
+        operation.refresh_from_db()
+        attachment.refresh_from_db()
+        self.contract.refresh_from_db()
+        self.assertEqual(operation.status, DocumentSignature.STATUS_CHECK_ERROR)
+        self.assertIsNone(attachment.signature_id)
+        self.assertEqual(self.contract.status, original_contract_status)
+        page = self.client.get(f'/contracts/{self.contract.pk}/')
+        self.assertContains(page, 'Ошибка проверки')
+        self.assertContains(page, 'Подписать файл ЭЦП')
+        download = self.client.get(f'/eds/signature/{operation.pk}/download/')
+        self.assertEqual(download.content, b'fake-cms')
+
+    @override_settings(NCU_SIGNATURE_VERIFIER_URL='')
+    def test_file_signing_unavailable_without_verifier(self):
+        original_contract_status = self.contract.status
+        self.upload(
+            'att_customer', 'contract', self.contract,
+            filename='no-verifier.pdf',
+        )
+        attachment = EDSAttachment.objects.get()
+        prepared = self.client.post('/eds/prepare/', {
+            'target_type': 'contract',
+            'target_id': self.contract.pk,
+            'attachment_id': attachment.pk,
+        }).json()
+        operation = DocumentSignature.objects.get(pk=prepared['operation_id'])
+        verify = self.client.post('/eds/verify/', {
+            'operation_id': operation.pk,
+            'signature': 'ZmFrZS1jbXM=',
+            'certificate': '{}',
+        })
+        self.assertEqual(verify.status_code, 200)
+        data = verify.json()
+        self.assertFalse(data['verified'])
+        self.assertIn('недоступна', data['reason'].lower())
+        operation.refresh_from_db()
+        attachment.refresh_from_db()
+        self.contract.refresh_from_db()
+        self.assertEqual(operation.status, DocumentSignature.STATUS_CHECK_ERROR)
+        self.assertIsNone(attachment.signature_id)
+        self.assertEqual(self.contract.status, original_contract_status)
+
+    def test_tampered_attachment_is_not_signed(self):
+        self.upload(
+            'att_customer', 'contract', self.contract,
+            filename='tamper.pdf',
+            content=b'%PDF-1.4 original content',
+        )
+        attachment = EDSAttachment.objects.get()
+        prepared = self.client.post('/eds/prepare/', {
+            'target_type': 'contract',
+            'target_id': self.contract.pk,
+            'attachment_id': attachment.pk,
+        }).json()
+        operation = DocumentSignature.objects.get(pk=prepared['operation_id'])
+        with open(attachment.file.path, 'wb') as handle:
+            handle.write(b'%PDF-1.4 tampered content')
+        verify = self.client.post('/eds/verify/', {
+            'operation_id': operation.pk,
+            'signature': 'ZmFrZS1jbXM=',
+            'certificate': '{}',
+        })
+        self.assertEqual(verify.status_code, 400)
+        self.assertIn('изменён', verify.json()['reason'])
+        operation.refresh_from_db()
+        attachment.refresh_from_db()
+        self.assertEqual(operation.status, DocumentSignature.STATUS_REPEAT_REQUIRED)
+        self.assertIsNone(attachment.signature_id)
+
+    @override_settings(NCU_SIGNATURE_VERIFIER_URL='https://verifier.test/verify')
+    def test_document_owner_can_sign_attached_file(self):
+        self.upload(
+            'att_manager', 'document', self.document,
+            filename='owner-scan.pdf',
+        )
+        attachment = EDSAttachment.objects.get()
+        original_status = self.document.status
+        prepared = self.client.post('/eds/prepare/', {
+            'target_type': 'document',
+            'target_id': self.document.pk,
+            'attachment_id': attachment.pk,
+        })
+        self.assertEqual(prepared.status_code, 200)
+        operation = DocumentSignature.objects.get(
+            pk=prepared.json()['operation_id'],
+        )
+        verifier_response = {
+            'verified': True,
+            'nonce': operation.nonce,
+            'document_hash': operation.document_hash,
+            'certificate': {'subject': 'CN=Владелец документа'},
+        }
+        with patch(
+            'urllib.request.urlopen',
+            return_value=FakeAuthVerifierResponse(verifier_response),
+        ):
+            verify = self.client.post('/eds/verify/', {
+                'operation_id': operation.pk,
+                'signature': 'ZmFrZS1jbXM=',
+                'certificate': '{}',
+            })
+        self.assertTrue(verify.json()['verified'])
+        operation.refresh_from_db()
+        attachment.refresh_from_db()
+        self.document.refresh_from_db()
+        self.assertEqual(operation.status, DocumentSignature.STATUS_SIGNED)
+        self.assertEqual(attachment.signature_id, operation.pk)
+        self.assertEqual(self.document.status, original_status)
+        page = self.client.get(f'/documents/{self.document.pk}/')
+        self.assertContains(page, 'Файл подписан ЭЦП')
+        self.assertContains(page, 'Скачать файл подписи (.sig)')

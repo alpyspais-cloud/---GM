@@ -51,10 +51,10 @@ class DocumentVersionAdmin(admin.ModelAdmin):
 
 @admin.register(DocumentSignature)
 class DocumentSignatureAdmin(admin.ModelAdmin):
-    list_display = ('target', 'signer', 'document_version', 'document_hash', 'status', 'signed_at')
+    list_display = ('target', 'attachment', 'signer', 'document_version', 'document_hash', 'status', 'signed_at')
     list_filter = ('status', 'requested_at')
     readonly_fields = (
-        'content_type', 'object_id', 'signer', 'document_version',
+        'content_type', 'object_id', 'attachment', 'signer', 'document_version',
         'document_hash', 'requested_at', 'signed_at', 'certificate_subject',
         'certificate_iin_bin', 'certificate_serial', 'signature_data',
         'verification_result', 'failure_reason', 'nonce', 'consumed',

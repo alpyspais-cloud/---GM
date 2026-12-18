@@ -124,6 +124,8 @@
 
 ### DocumentSignature
 
+Помимо подписания объекта хранит операции подписания вложенных файлов: `attachment` (FK на `EDSAttachment`, `NULL` для обычных подписей), `document_hash` = SHA-256 содержимого файла, `signature_data` = CMS в base64. Подпись файла не меняет статус объекта.
+
 Операция подписания ЭЦП: generic-связь с объектом (`Contract`, `WorkCompletionAct`, `Document`, `Conclusion`), подписант, версия и хеш документа, статус (`not_required`, `awaiting`, `started`, `signed`, `check_error`, `rejected`, `repeat_required`), даты, данные сертификата, результат и причина ошибки проверки, одноразовый `nonce`, признак использования.
 
 ### SignatureAuditLog
@@ -132,7 +134,7 @@
 
 ### EDSAttachment
 
-Файл стороны в блоке ЭЦП: generic-связь с объектом (`Contract`, `WorkCompletionAct`, `Document`, `Conclusion`), сторона (`customer`, `executor`, `owner`), автор (`uploaded_by`), файл (UUID-имя в `eds_attachments/`), исходное имя `original_name`, комментарий, размер, SHA-256, необязательная связь с операцией `DocumentSignature`. Файлы отдаются только через защищённое представление `/eds/attachments/<pk>/download/`.
+Файл стороны в блоке ЭЦП: generic-связь с объектом (`Contract`, `WorkCompletionAct`, `Document`, `Conclusion`), сторона (`customer`, `executor`, `owner`), автор (`uploaded_by`), файл (UUID-имя в `eds_attachments/`), исходное имя `original_name`, комментарий, размер, SHA-256, необязательная связь с операцией `DocumentSignature` (`signature` — последняя операция подписания объекта при загрузке, после успешной проверки — операция подписания самого файла). Файлы отдаются только через защищённое представление `/eds/attachments/<pk>/download/`, файл подписи — через `/eds/signature/<pk>/download/`.
 
 ### EDSAuthChallenge
 

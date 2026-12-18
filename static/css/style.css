@@ -305,3 +305,6 @@ table tbody tr:hover { background: #f8f7f8; box-shadow: inset 3px 0 0 rgba(181,4
 .eds-attachment-item .status-badge { align-self: flex-start; }
 .eds-attachment-form { padding: 12px 0 0; gap: 8px; }
 .eds-attachment-form input[type="file"], .eds-attachment-form input[type="text"] { width: 100%; min-height: 40px; border: 1px solid #dcdce0; border-radius: 8px; background: white; padding: 8px 10px; font: inherit; }
+
+.eds-attachment-sign { margin-top: 6px; }
+.eds-attachment-sign .eds-sign-result { margin-top: 4px; }

@@ -545,17 +545,36 @@ def consume_signature(request, operation, signature_data, certificate):
     if operation.consumed:
         raise ValidationError('Операция подписания уже использована.')
     target = operation.target
+    attachment = operation.attachment if operation.attachment_id else None
     if not target:
         raise ValidationError('Связанный документ не найден.')
-    current_hash = get_target_hash(target)
-    current_version = get_target_version(target)
-    if (
-        operation.document_hash != current_hash
-        or operation.document_version != current_version
-    ):
+    if attachment is not None:
+        try:
+            current_hash = hash_attachment_file(attachment)
+        except (FileNotFoundError, OSError) as exc:
+            raise ValidationError(f'Файл вложения недоступен: {exc}')
+        current_version = 1
+        attachment_changed = bool(
+            attachment.sha256 and attachment.sha256 != current_hash
+        )
+        hash_changed = (
+            operation.document_hash != current_hash
+            or attachment_changed
+            or operation.document_version != current_version
+        )
+    else:
+        current_hash = get_target_hash(target)
+        current_version = get_target_version(target)
+        hash_changed = (
+            operation.document_hash != current_hash
+            or operation.document_version != current_version
+        )
+    if hash_changed:
         operation.status = DocumentSignature.STATUS_REPEAT_REQUIRED
         operation.failure_reason = (
-            'Документ изменён после формирования операции подписания.'
+            'Файл изменён после формирования операции подписания.'
+            if attachment is not None
+            else 'Документ изменён после формирования операции подписания.'
         )
         operation.verification_result = {
             'verified': False,
@@ -570,7 +589,11 @@ def consume_signature(request, operation, signature_data, certificate):
         SignatureAuditLog.objects.create(
             signature=operation,
             user=request.user,
-            action='Проверка неизменности документа',
+            action=(
+                'Проверка неизменности файла'
+                if attachment is not None
+                else 'Проверка неизменности документа'
+            ),
             result='repeat_required',
             details={
                 'expected_hash': operation.document_hash,
@@ -611,7 +634,8 @@ def consume_signature(request, operation, signature_data, certificate):
             result='check_unavailable',
             details={'reason': str(exc)},
         )
-        mark_verification_error(operation, str(exc))
+        if attachment is None:
+            mark_verification_error(operation, str(exc))
         return False, str(exc)
 
     SignatureAuditLog.objects.create(
@@ -622,9 +646,14 @@ def consume_signature(request, operation, signature_data, certificate):
         details=operation.verification_result,
     )
     if verified:
+        if attachment is not None:
+            apply_verified_file_signature(operation)
+            return True, 'Подпись файла успешно проверена.'
         apply_verified_signature(operation)
         return True, 'Подпись успешно проверена.'
     reason = operation.failure_reason
+    if attachment is not None:
+        return False, reason
     mark_verification_error(operation, reason)
     return False, reason
 
@@ -930,15 +959,137 @@ def get_eds_attachment_side(user, target_type, target):
     return None
 
 
-def get_eds_attachments(target):
-    if target is None:
-        return EDSAttachment.objects.none()
+def hash_attachment_file(attachment):
+    """Считает SHA-256 фактического содержимого файла вложения."""
+    hasher = hashlib.sha256()
+    with attachment.file.open('rb') as handle:
+        for chunk in iter(lambda: handle.read(1024 * 1024), b''):
+            hasher.update(chunk)
+    return hasher.hexdigest()
+
+
+def get_attachment_payload(attachment):
+    """Возвращает байты файла вложения для подписания через NCALayer."""
+    with attachment.file.open('rb') as handle:
+        return handle.read()
+
+
+def attachment_belongs_to_target(attachment, target):
     ct = ContentType.objects.get_for_model(target, for_concrete_model=False)
     return (
+        attachment is not None
+        and attachment.content_type_id == ct.pk
+        and attachment.object_id == target.pk
+    )
+
+
+def can_sign_attachment(user, attachment):
+    """Подписать файл может только его автор, и только один раз."""
+    if not user or not getattr(user, 'is_authenticated', False):
+        return False
+    if attachment is None or attachment.uploaded_by_id != user.id:
+        return False
+    if DocumentSignature.objects.filter(
+        attachment_id=attachment.pk,
+        status=DocumentSignature.STATUS_SIGNED,
+    ).exists():
+        return False
+    return True
+
+
+def create_attachment_signature_challenge(request, target, attachment):
+    """Создаёт операцию подписания вложенного файла (хеш = SHA-256 файла)."""
+    if not attachment_belongs_to_target(attachment, target):
+        raise PermissionDenied
+    if attachment.uploaded_by_id != request.user.id:
+        raise PermissionDenied
+    if DocumentSignature.objects.filter(
+        attachment_id=attachment.pk,
+        status=DocumentSignature.STATUS_SIGNED,
+    ).exists():
+        raise ValidationError('Файл уже подписан ЭЦП.')
+    try:
+        current_hash = hash_attachment_file(attachment)
+    except (FileNotFoundError, OSError) as exc:
+        raise ValidationError(f'Файл вложения недоступен: {exc}')
+    if attachment.sha256 and attachment.sha256 != current_hash:
+        raise ValidationError('Файл изменён после загрузки. Загрузите файл заново.')
+    attachment.sha256 = current_hash
+    attachment.size = attachment.file.size
+    attachment.save(update_fields=['sha256', 'size'])
+
+    nonce = secrets.token_urlsafe(32)
+    ct = ContentType.objects.get_for_model(target, for_concrete_model=False)
+    operation = DocumentSignature.objects.create(
+        content_type=ct,
+        object_id=target.pk,
+        attachment=attachment,
+        signer=request.user,
+        document_version=1,
+        document_hash=current_hash,
+        status=DocumentSignature.STATUS_AWAITING,
+        nonce=nonce,
+    )
+    SignatureAuditLog.objects.create(
+        signature=operation,
+        user=request.user,
+        action='Создана операция подписания файла',
+        result='started',
+        details={
+            'attachment_id': attachment.pk,
+            'original_name': attachment.original_name,
+            'document_hash': current_hash,
+            'document_version': 1,
+        },
+    )
+    return operation
+
+
+def apply_verified_file_signature(operation):
+    """Фиксирует подтверждённую подпись файла, не меняя статус объекта."""
+    attachment = operation.attachment
+    if attachment is None:
+        return None
+    attachment.signature = operation
+    attachment.save(update_fields=['signature'])
+    return attachment
+
+
+def get_eds_attachments(target, user=None):
+    if target is None:
+        return []
+    ct = ContentType.objects.get_for_model(target, for_concrete_model=False)
+    attachments = list(
         EDSAttachment.objects.filter(content_type=ct, object_id=target.pk)
         .select_related('uploaded_by', 'signature')
+        .prefetch_related('sign_operations')
         .order_by('-created_at')
     )
+    failure_statuses = (
+        DocumentSignature.STATUS_CHECK_ERROR,
+        DocumentSignature.STATUS_REJECTED,
+        DocumentSignature.STATUS_REPEAT_REQUIRED,
+    )
+    for attachment in attachments:
+        operations = list(attachment.sign_operations.all())
+        attachment.signed_file_operation = next(
+            (
+                item for item in operations
+                if item.status == DocumentSignature.STATUS_SIGNED
+            ),
+            None,
+        )
+        attachment.latest_file_operation = None
+        if attachment.signed_file_operation is None:
+            attachment.latest_file_operation = next(
+                (item for item in operations if item.status in failure_statuses),
+                None,
+            )
+        attachment.can_sign_file = bool(
+            attachment.signed_file_operation is None
+            and can_sign_attachment(user, attachment)
+        )
+    return attachments
 
 
 def get_eds_target_url(target_type, target, fallback='/dashboard/'):
@@ -975,6 +1126,7 @@ def save_eds_attachment(user, target_type, target, side, uploaded_file, comment=
             content_type=ct,
             object_id=target.pk,
             signer=user,
+            attachment__isnull=True,
         )
         .order_by('-requested_at')
         .first()

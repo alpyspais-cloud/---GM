@@ -1,4 +1,5 @@
 import base64
+import binascii
 import os
 import secrets
 from xml.sax.saxutils import escape
@@ -463,14 +464,48 @@ def eds_prepare(request):
     else:
         return JsonResponse({'error': 'Неподдерживаемый тип документа.'}, status=400)
 
-    from .eds import create_signature_challenge, get_target_payload
+    attachment = None
+    attachment_id = request.POST.get('attachment_id')
+    if attachment_id:
+        if not str(attachment_id).isdigit():
+            return JsonResponse({'error': 'Файл не найден.'}, status=404)
+        attachment = get_object_or_404(EDSAttachment, pk=attachment_id)
+
+    from .eds import (
+        attachment_belongs_to_target,
+        create_attachment_signature_challenge,
+        create_signature_challenge,
+        get_attachment_payload,
+        get_target_payload,
+    )
+    if attachment is not None and not attachment_belongs_to_target(
+        attachment, target,
+    ):
+        return JsonResponse(
+            {'error': 'Файл не относится к выбранному документу.'},
+            status=404,
+        )
     try:
-        operation = create_signature_challenge(request, target)
+        if attachment is not None:
+            operation = create_attachment_signature_challenge(
+                request, target, attachment,
+            )
+        else:
+            operation = create_signature_challenge(request, target)
     except (PermissionDenied, ValidationError) as exc:
         messages_text = getattr(exc, 'messages', None) or [str(exc)]
         return JsonResponse({'error': '; '.join(messages_text)}, status=403)
-    payload = get_target_payload(target)
-    return JsonResponse({
+    if attachment is not None:
+        try:
+            payload = get_attachment_payload(attachment)
+        except (FileNotFoundError, OSError):
+            return JsonResponse(
+                {'error': 'Файл вложения недоступен в хранилище.'},
+                status=400,
+            )
+    else:
+        payload = get_target_payload(target)
+    response_data = {
         'operation_id': operation.pk,
         'nonce': operation.nonce,
         'document_hash': operation.document_hash,
@@ -480,7 +515,11 @@ def eds_prepare(request):
         'format': 'cms',
         'data_to_sign': base64.b64encode(payload).decode('ascii'),
         'signer_name': request.user.get_full_name() or request.user.username,
-    })
+    }
+    if attachment is not None:
+        response_data['attachment_id'] = attachment.pk
+        response_data['file_name'] = attachment.original_name
+    return JsonResponse(response_data)
 
 
 @login_required
@@ -595,6 +634,7 @@ def eds_history(request, target_type, target_id):
     return JsonResponse({'operations': [
         {
             'id': item.pk,
+            'attachment_id': item.attachment_id,
             'status': item.status,
             'status_display': item.get_status_display(),
             'document_version': item.document_version,
@@ -616,7 +656,7 @@ def eds_attachment_context(request, target_type, target):
     return {
         'eds_target_type': target_type,
         'eds_target_id': target.pk,
-        'eds_attachments': get_eds_attachments(target),
+        'eds_attachments': get_eds_attachments(target, request.user),
         'eds_upload_side': side,
         'eds_upload_side_label': labels.get(side, ''),
         'can_upload_eds_attachment': bool(side),
@@ -642,6 +682,35 @@ def resolve_eds_target(request, target_type, target_id):
             raise PermissionDenied
         return target
     raise Http404('Неизвестный тип документа.')
+
+
+@login_required
+def eds_signature_download(request, pk):
+    operation = get_object_or_404(DocumentSignature, pk=pk)
+    if not operation.signature_data:
+        raise Http404('Файл подписи отсутствует.')
+    from .eds import get_eds_target_type_key
+
+    allowed = is_operator(request) or operation.signer_id == request.user.id
+    if not allowed:
+        target = operation.target
+        target_type = get_eds_target_type_key(target)
+        if target is not None and target_type:
+            allowed = can_view_eds_target(request, target_type, target)
+    if not allowed:
+        raise PermissionDenied
+    raw_data = ''.join(str(operation.signature_data).split())
+    try:
+        content = base64.b64decode(raw_data, validate=True)
+    except (binascii.Error, ValueError, TypeError):
+        raise Http404('Файл подписи повреждён.')
+    if not content:
+        raise Http404('Файл подписи пуст.')
+    response = HttpResponse(content, content_type='application/pkcs7-signature')
+    response['Content-Disposition'] = (
+        f'attachment; filename="signature-{operation.pk}.sig"'
+    )
+    return response
 
 
 @login_required
