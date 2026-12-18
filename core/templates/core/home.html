@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="ru">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>НЦИС-КВЭ</title>
+    <style>
+        :root {
+            color-scheme: light;
+            --navy: #10253f;
+            --blue: #1f73bd;
+            --ice: #edf5fb;
+            --white: #ffffff;
+        }
+        * { box-sizing: border-box; }
+        body {
+            margin: 0;
+            min-height: 100vh;
+            font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+            color: var(--navy);
+            background:
+                radial-gradient(circle at 85% 15%, rgba(31,115,189,.15), transparent 24rem),
+                linear-gradient(135deg, #f7fbff 0%, var(--ice) 100%);
+        }
+        header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            max-width: 1120px;
+            margin: 0 auto;
+            padding: 24px 32px;
+        }
+        .brand {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            font-weight: 800;
+            letter-spacing: .02em;
+        }
+        .mark {
+            display: grid;
+            width: 42px;
+            height: 42px;
+            place-items: center;
+            border-radius: 10px;
+            color: var(--white);
+            background: var(--blue);
+            box-shadow: 0 8px 24px rgba(31,115,189,.22);
+        }
+        main {
+            display: grid;
+            max-width: 1120px;
+            min-height: calc(100vh - 90px);
+            margin: 0 auto;
+            padding: 64px 32px 96px;
+            align-content: start;
+        }
+        .status {
+            width: fit-content;
+            margin-bottom: 18px;
+            padding: 8px 12px;
+            border: 1px solid rgba(31,115,189,.18);
+            border-radius: 999px;
+            color: var(--blue);
+            background: rgba(255,255,255,.72);
+            font-size: 14px;
+            font-weight: 700;
+        }
+        h1 {
+            max-width: 760px;
+            margin: 0;
+            font-size: clamp(44px, 8vw, 82px);
+            line-height: .98;
+            letter-spacing: -.045em;
+        }
+        p {
+            max-width: 590px;
+            margin: 28px 0 0;
+            color: #4d647d;
+            font-size: clamp(18px, 2vw, 22px);
+            line-height: 1.55;
+        }
+        .actions {
+            display: flex;
+            gap: 12px;
+            margin-top: 36px;
+            flex-wrap: wrap;
+        }
+        a {
+            display: inline-flex;
+            min-height: 48px;
+            align-items: center;
+            justify-content: center;
+            padding: 0 18px;
+            border-radius: 10px;
+            color: var(--white);
+            background: var(--blue);
+            font-weight: 750;
+            text-decoration: none;
+        }
+        a.secondary {
+            border: 1px solid #cbdbea;
+            color: var(--navy);
+            background: rgba(255,255,255,.78);
+        }
+        @media (max-width: 600px) {
+            header { padding: 18px 20px; }
+            main { padding: 48px 20px 64px; }
+            h1 { font-size: 48px; }
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <div class="brand">
+            <div class="mark">НЦ</div>
+            <span>НЦИС-КВЭ</span>
+        </div>
+    </header>
+    <main>
+        <div class="status">Система запущена</div>
+        <h1>Экспертный центр НЦИС-КВЭ</h1>
+        <p>Рабочая среда для управления проектами, документами и экспертной деятельностью.</p>
+        <div class="actions">
+            <a href="/admin/">Панель управления</a>
+            <a class="secondary" href="/">Обновить страницу</a>
+        </div>
+    </main>
+</body>
+</html>

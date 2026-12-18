@@ -1,0 +1,41 @@
+{% extends 'base.html' %}
+{% block content %}
+<section class="detail-actions"><a class="secondary-button" href="{% url 'execution_list' %}">← К выполнению работ</a>{% if act %}<a class="primary-button" href="{% url 'act_detail' act.pk %}">Открыть АВР</a>{% elif can_manage and execution.status == 'accepted' %}<a class="primary-button" href="{% url 'act_create' execution.pk %}">Создать АВР</a>{% endif %}</section>
+<section class="detail-grid">
+<article class="panel detail-main">
+<div class="panel-header"><div><span class="eyebrow">{{ execution.registration_number }}</span><h2>{{ execution.title }}</h2></div><span class="status-badge">{{ execution.get_status_display }}</span></div>
+<dl class="detail-list">
+<div><dt>Заявка</dt><dd><a class="table-link" href="{% url 'application_detail' execution.application.pk %}">{{ execution.application.registration_number }}</a></dd></div>
+<div><dt>Договор</dt><dd><a class="table-link" href="{% url 'contract_detail' execution.contract.pk %}">{{ execution.contract.registration_number }}</a></dd></div>
+<div><dt>Заказчик</dt><dd>{{ execution.customer.counterparty.display_name }}</dd></div>
+<div><dt>Исполнитель</dt><dd>{{ execution.executor.counterparty.display_name }}</dd></div>
+<div><dt>Дата начала</dt><dd>{{ execution.start_date|date:"d.m.Y"|default:"Не указана" }}</dd></div>
+<div><dt>Плановый срок</dt><dd>{{ execution.planned_end_date|date:"d.m.Y"|default:"Не установлен" }}</dd></div>
+<div><dt>Фактическое завершение</dt><dd>{{ execution.actual_end_date|date:"d.m.Y"|default:"Не указано" }}</dd></div>
+<div><dt>Ответственный</dt><dd>{{ execution.responsible.get_full_name|default:execution.responsible.username }}</dd></div>
+</dl>
+<div class="description-block"><h3>Описание работ</h3><p>{{ execution.description|linebreaksbr|default:"Не указано" }}</p></div>
+<div class="description-block"><h3>Прогресс выполнения</h3><div class="progress-track large" title="{{ execution.progress }}%"><span style="width: {{ execution.progress }}%"></span></div><strong>{{ execution.progress }}%</strong></div>
+</article>
+<aside class="panel">
+<div class="panel-header"><div><span class="eyebrow">Действия</span><h2>Управление выполнением</h2></div></div>
+{% if can_manage %}
+<form method="post" class="side-form">{% csrf_token %}<input type="hidden" name="progress_submit" value="1">{% if progress_form.errors %}<div class="form-errors">{{ progress_form.errors }}</div>{% endif %}{{ progress_form.progress }}{{ progress_form.description }}<button class="primary-button" type="submit">Обновить прогресс</button></form>
+<form method="post" enctype="multipart/form-data" class="side-form">{% csrf_token %}<input type="hidden" name="attachment_submit" value="1">{% if attachment_form.errors %}<div class="form-errors">{{ attachment_form.errors }}</div>{% endif %}{{ attachment_form.title }}{{ attachment_form.file }}{{ attachment_form.description }}<button class="secondary-button" type="submit">Прикрепить результат</button></form>
+{% if execution.status == 'waiting' %}<form method="post" class="side-form">{% csrf_token %}<input type="hidden" name="action" value="start"><button class="primary-button" type="submit">Начать работу</button></form>{% endif %}
+{% if execution.status == 'in_progress' %}<form method="post" class="side-form">{% csrf_token %}<input type="hidden" name="action" value="pause"><button class="secondary-button" type="submit">Приостановить</button></form>{% endif %}
+{% if execution.status == 'paused' %}<form method="post" class="side-form">{% csrf_token %}<input type="hidden" name="action" value="resume"><button class="primary-button" type="submit">Возобновить</button></form>{% endif %}
+{% if execution.status == 'in_progress' %}<form method="post" class="side-form">{% csrf_token %}<input type="hidden" name="action" value="review"><button class="secondary-button" type="submit">Передать на внутреннюю проверку</button></form>{% endif %}
+{% if execution.status == 'review' %}<form method="post" class="side-form">{% csrf_token %}<input type="hidden" name="action" value="send"><button class="primary-button" type="submit">Передать заказчику</button></form>{% endif %}
+{% endif %}
+{% if can_customer_act and execution.status == 'sent' %}
+<form method="post" class="side-form">{% csrf_token %}<input type="hidden" name="action" value="accept"><button class="primary-button" type="submit">Принять результат</button></form>
+<form method="post" class="side-form">{% csrf_token %}<input type="hidden" name="action" value="return"><button class="secondary-button" type="submit">Вернуть на доработку</button></form>
+{% endif %}
+{% if can_manage and execution.status == 'accepted' %}<form method="post" class="side-form">{% csrf_token %}<input type="hidden" name="action" value="complete"><button class="primary-button" type="submit">Завершить выполнение</button></form>{% endif %}
+<form method="post" class="side-form">{% csrf_token %}<input type="hidden" name="comment_submit" value="1">{{ comment_form.text }}<button class="secondary-button" type="submit">Добавить комментарий</button></form>
+</aside>
+</section>
+<section class="panel section-panel"><div class="panel-header"><div><span class="eyebrow">Файлы</span><h2>Результаты работы</h2></div></div><div class="activity-list">{% for attachment in execution.attachments.all %}<div class="activity"><span class="activity-icon">↓</span><div><strong>{{ attachment.title }}</strong><small>{{ attachment.uploaded_by.username }} • {{ attachment.created_at|date:"d.m.Y H:i" }}{% if attachment.description %} • {{ attachment.description }}{% endif %}</small><br><a class="table-link" href="{% url 'attachment_download' attachment.pk %}">Скачать файл</a></div></div>{% empty %}<div class="empty-state compact"><strong>Результаты не прикреплены</strong></div>{% endfor %}</div></section>
+<section class="panel section-panel"><div class="panel-header"><div><span class="eyebrow">Журнал выполнения</span><h2>История действий</h2></div></div><div class="activity-list">{% for event in execution.events.all %}<div class="activity"><span class="activity-icon">✓</span><div><strong>{{ event.action }}</strong><small>{{ event.user.username }} • {{ event.created_at|date:"d.m.Y H:i" }}{% if event.description %} • {{ event.description }}{% endif %}</small></div></div>{% empty %}<div class="empty-state compact"><strong>История действий пуста</strong></div>{% endfor %}</div></section>
+{% endblock %}

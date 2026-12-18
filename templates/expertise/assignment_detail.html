@@ -1,0 +1,32 @@
+{% extends 'base.html' %}
+{% block content %}
+<section class="detail-actions"><a class="secondary-button" href="{% url 'my_assignments' %}">← К моим заданиям</a></section>
+<section class="detail-grid">
+    <article class="panel detail-main">
+        <div class="panel-header"><div><span class="eyebrow">Задание эксперта • Дело №{{ assignment.case.pk }}</span><h2>{{ assignment.case.project.name }}</h2></div><span class="status-badge">{{ assignment.get_status_display }}</span></div>
+        <dl class="detail-list">
+            <div><dt>Направление</dt><dd>{{ assignment.get_section_display }}</dd></div>
+            <div><dt>Срок выполнения</dt><dd>{{ assignment.deadline|date:"d.m.Y"|default:"Не установлен" }}</dd></div>
+            <div><dt>Объект</dt><dd>{{ assignment.case.project.object_name }}</dd></div>
+            <div><dt>Местоположение</dt><dd>{{ assignment.case.project.location }}</dd></div>
+        </dl>
+        <div class="description-block"><h3>Изменить статус задания</h3><form method="post" class="inline-form">{% csrf_token %}<input type="hidden" name="status_submit" value="1">{{ status_form.status }}<button class="primary-button" type="submit">Сохранить</button></form></div>
+    </article>
+    <aside class="panel">
+        <div class="panel-header"><div><span class="eyebrow">Замечания эксперта</span><h2>Реестр замечаний</h2></div></div>
+        <div class="activity-list">
+        {% for remark in assignment.remarks.all %}
+            <a class="activity" href="{% url 'remark_detail' remark.pk %}"><span class="activity-icon">△</span><div><strong>{{ remark.title }}</strong><small>{{ remark.get_category_display }} • {{ remark.get_status_display }}</small></div></a>
+        {% empty %}<div class="empty-state compact"><strong>Замечаний пока нет</strong></div>{% endfor %}
+        </div>
+    </aside>
+</section>
+<section class="panel form-panel section-panel">
+    <div class="panel-header"><div><span class="eyebrow">Новое замечание</span><h2>Создать замечание к проекту</h2></div></div>
+    <form method="post">{% csrf_token %}<input type="hidden" name="remark_submit" value="1">
+        <div class="form-grid">{% for field in remark_form %}<div class="form-field {% if field.name == 'description' or field.name == 'normative_basis' %}full{% endif %}"><label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{% if field.errors %}<div class="field-error">{{ field.errors|striptags }}</div>{% endif %}</div>{% endfor %}</div>
+        {% if remark_form.non_field_errors %}<div class="form-errors">{{ remark_form.non_field_errors }}</div>{% endif %}
+        <div class="form-actions"><button class="primary-button" type="submit">Сохранить замечание</button></div>
+    </form>
+</section>
+{% endblock %}

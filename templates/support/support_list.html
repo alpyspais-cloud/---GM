@@ -1,0 +1,19 @@
+{% extends 'base.html' %}
+{% block content %}
+<section class="toolbar">
+    <form class="filters" method="get">
+        <input type="search" name="q" value="{{ request.GET.q }}" placeholder="Номер или заголовок">
+        <select name="status"><option value="">Все статусы</option>{% for value,label in status_choices %}<option value="{{ value }}" {% if request.GET.status == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+        <button class="secondary-button" type="submit">Применить</button>
+    </form>
+    <a class="primary-button" href="{% url 'support_create' %}">+ Новое обращение</a>
+</section>
+<section class="panel">
+{% if tickets %}
+<div class="table-wrap"><table><thead><tr><th>Номер</th><th>Заголовок</th><th>Категория</th><th>Приоритет</th><th>Статус</th><th>Сотрудник</th><th>Дата</th><th></th></tr></thead><tbody>
+{% for ticket in tickets %}<tr><td><strong>{{ ticket.registration_number }}</strong></td><td>{{ ticket.title }}</td><td>{{ ticket.get_category_display }}</td><td>{{ ticket.get_priority_display }}</td><td><span class="status-badge">{{ ticket.get_status_display }}</span></td><td>{% if ticket.assignee %}{{ ticket.assignee.get_full_name|default:ticket.assignee.username }}{% else %}Не назначен{% endif %}</td><td>{{ ticket.created_at|date:"d.m.Y H:i" }}</td><td><a class="row-action" href="{% url 'support_detail' ticket.pk %}">Открыть →</a></td></tr>{% endfor %}
+</tbody></table></div>
+{% include 'core/pagination.html' with page_obj=tickets %}
+{% else %}<div class="empty-state"><span>?</span><strong>Обращений нет</strong><p>Создайте первое обращение в техническую поддержку.</p></div>{% endif %}
+</section>
+{% endblock %}

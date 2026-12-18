@@ -1,0 +1,17 @@
+{% extends 'base.html' %}
+{% block content %}
+<section class="detail-actions"><a class="secondary-button" href="{% url 'organization_list' %}">← К списку</a></section>
+<section class="detail-grid">
+    <article class="panel detail-main">
+        <div class="panel-header"><div><span class="eyebrow">Карточка организации</span><h2>{{ organization.name }}</h2></div></div>
+        <dl class="detail-list">
+            <div><dt>БИН</dt><dd>{{ organization.bin|default:"не указан" }}</dd></div>
+            <div><dt>Адрес</dt><dd>{{ organization.address|default:"не указан" }}</dd></div>
+            <div><dt>Телефон</dt><dd>{{ organization.phone|default:"не указан" }}</dd></div>
+            <div><dt>E-mail</dt><dd>{{ organization.email|default:"не указан" }}</dd></div>
+            <div><dt>Дата регистрации</dt><dd>{{ organization.created_at|date:"d.m.Y" }}</dd></div>
+            <div><dt>Количество проектов</dt><dd>{{ organization.project_count }}</dd></div>
+        </dl>
+    </article>
+</section>
+{% endblock %}

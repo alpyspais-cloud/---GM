@@ -1,0 +1,44 @@
+{% load static %}
+<!doctype html>
+<html lang="ru">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Вход — НЦИС-КВЭ</title>
+    <link rel="stylesheet" href="{% static 'css/style.css' %}">
+</head>
+<body class="login-page">
+    <div class="login-glow"></div>
+    <main class="login-card">
+        <div class="login-brand">
+            <span class="brand-mark large">НЦ</span>
+            <div><strong>НЦИС-КВЭ</strong><span>Комплексная вневедомственная экспертиза</span></div>
+        </div>
+        {% if form.errors %}
+            <div class="login-error">Неверный логин или пароль. Проверьте введённые данные.</div>
+        {% endif %}
+        <form method="post">
+            {% csrf_token %}
+            {% if next %}<input type="hidden" name="next" id="edsLoginNext" value="{{ next }}">{% endif %}
+            <label for="id_username">Логин</label>
+            <input type="text" name="username" id="id_username" autocomplete="username" required autofocus>
+            <label for="id_password">Пароль</label>
+            <input type="password" name="password" id="id_password" autocomplete="current-password" required>
+            <button class="primary-button login-button" type="submit">Войти в систему</button>
+        </form>
+        <div class="eds-login">
+            <button type="button" class="secondary-button eds-login-toggle" id="edsLoginToggle" aria-expanded="false" aria-controls="edsLoginPanel">Войти через ЭЦП (NCALayer)</button>
+            <div id="edsLoginPanel" class="eds-login-panel" hidden>
+                <label for="edsLoginIdentifier">Логин или ИИН/БИН (необязательно)</label>
+                <input type="text" id="edsLoginIdentifier" autocomplete="username" placeholder="Оставьте пустым — вход по сертификату">
+                <button type="button" class="primary-button" id="edsLoginButton">Подписать и войти</button>
+                <p id="edsLoginStatus" class="eds-login-status" role="status" aria-live="polite"></p>
+                <p class="eds-login-hint">Нужны запущенный NCALayer и действующий сертификат ЭЦП НУЦ РК. Если поле не заполнено, учётная запись определяется по ИИН/БИН сертификата после проверки. Без официального verifier вход не выполняется.</p>
+            </div>
+        </div>
+        <div class="register-prompt">Нет аккаунта заказчика или исполнителя? <a class="register-link" href="{% url 'register' %}">Зарегистрироваться</a></div>
+        <footer>НЦИС-КВЭ <span>•</span> Защищённая рабочая среда</footer>
+    </main>
+    <script src="{% static 'js/main.js' %}"></script>
+</body>
+</html>

@@ -1,0 +1,16 @@
+{% extends 'base.html' %}
+{% block content %}
+<section class="form-layout"><article class="panel form-panel">
+<div class="panel-header"><div><span class="eyebrow">Договор {{ contract.registration_number }}</span><h2>Новое выполнение работ</h2></div></div>
+<form method="post">{% csrf_token %}
+<div class="form-grid">
+<div class="form-field full"><label for="id_title">Название</label><input type="text" name="title" id="id_title" required></div>
+<div class="form-field full"><label for="id_description">Описание работ</label><textarea name="description" id="id_description" rows="5"></textarea></div>
+<div class="form-field"><label for="id_start_date">Дата начала</label><input type="date" name="start_date" id="id_start_date"></div>
+<div class="form-field"><label for="id_planned_end_date">Плановая дата завершения</label><input type="date" name="planned_end_date" id="id_planned_end_date"></div>
+<div class="form-field"><label for="id_progress">Процент выполнения</label><input type="number" name="progress" id="id_progress" min="0" max="100" value="0" required></div>
+</div>
+<div class="form-actions"><a class="secondary-button" href="{% url 'contract_detail' contract.pk %}">Отмена</a><button class="primary-button" type="submit">Создать</button></div>
+</form>
+</article></section>
+{% endblock %}

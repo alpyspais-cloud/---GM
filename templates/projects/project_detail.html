@@ -1,0 +1,40 @@
+{% extends 'base.html' %}
+{% block content %}
+<section class="detail-actions">
+    <a class="secondary-button" href="{% url 'project_list' %}">← К списку</a>
+    <div class="detail-action-buttons">
+        {% if not project.expertise_case %}
+            <a class="secondary-button" href="{% url 'expertise_create' project.pk %}">Создать экспертное дело</a>
+        {% elif project.expertise_case.status == 'completed' %}
+            {% if not project.expertise_case.conclusion %}
+            <a class="secondary-button" href="{% url 'conclusion_create' project.expertise_case.pk %}">Сформировать заключение</a>
+            {% endif %}
+        {% endif %}
+        <a class="primary-button" href="{% url 'project_edit' project.pk %}">Редактировать</a>
+    </div>
+</section>
+<section class="detail-grid">
+    <article class="panel detail-main">
+        <div class="panel-header"><div><span class="eyebrow">Реестр проектной документации</span><h2>{{ project.name }}</h2></div><span class="status-badge status-{{ project.status }}">{{ project.get_status_display }}</span></div>
+        <dl class="detail-list">
+            <div><dt>Объект строительства</dt><dd>{{ project.object_name }}</dd></div>
+            <div><dt>Заказчик</dt><dd>{{ project.customer_name }}</dd></div>
+            <div><dt>Проектировщик</dt><dd>{{ project.designer_name }}</dd></div>
+            <div><dt>Местоположение</dt><dd>{{ project.location }}</dd></div>
+            <div><dt>Организация</dt><dd>{{ project.organization.name }}</dd></div>
+            <div><dt>Этап</dt><dd>{{ project.get_stage_display }}</dd></div>
+            <div><dt>Создал</dt><dd>{{ project.created_by.get_full_name|default:project.created_by.username }}</dd></div>
+            <div><dt>Дата регистрации</dt><dd>{{ project.created_at|date:"d.m.Y H:i" }}</dd></div>
+        </dl>
+        {% if project.description %}<div class="description-block"><h3>Описание</h3><p>{{ project.description|linebreaksbr }}</p></div>{% endif %}
+    </article>
+    <aside class="panel">
+        <div class="panel-header"><div><span class="eyebrow">Связанные записи</span><h2>Экспертные дела</h2></div></div>
+        {% if project.expertise_case %}
+            <div class="activity"><span class="activity-icon">◫</span><div><strong>Дело №{{ project.expertise_case.pk }}</strong><small>{{ project.expertise_case.get_status_display }}</small></div></div>
+        {% else %}
+            <div class="empty-state compact"><strong>Экспертное дело не создано</strong></div>
+        {% endif %}
+    </aside>
+</section>
+{% endblock %}

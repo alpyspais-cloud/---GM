@@ -1,0 +1,39 @@
+{% load static %}
+<!doctype html>
+<html lang="ru">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Регистрация — НЦИС-КВЭ</title>
+    <link rel="stylesheet" href="{% static 'css/style.css' %}">
+</head>
+<body class="login-page">
+    <div class="login-glow"></div>
+    <main class="login-card register-card">
+        <div class="login-brand">
+            <span class="brand-mark large">НЦ</span>
+            <div><strong>НЦИС-КВЭ</strong><span>Регистрация заказчика или исполнителя</span></div>
+        </div>
+        {% if form.non_field_errors %}
+            <div class="login-error">{{ form.non_field_errors|join:" " }}</div>
+        {% endif %}
+        <form method="post" novalidate>
+            {% csrf_token %}
+            <div class="register-grid">
+                {% for field in form %}
+                    <div class="register-field {% if field.name == 'password1' or field.name == 'password2' %}half{% endif %}">
+                        <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+                        {{ field }}
+                        {% if field.help_text %}<small class="register-help">{{ field.help_text }}</small>{% endif %}
+                        {% for error in field.errors %}<div class="register-error">{{ error }}</div>{% endfor %}
+                    </div>
+                {% endfor %}
+            </div>
+            <button class="primary-button login-button" type="submit">Зарегистрироваться</button>
+        </form>
+        <footer>
+            Уже есть аккаунт? <a class="register-link" href="{% url 'login' %}">Войти</a>
+        </footer>
+    </main>
+</body>
+</html>

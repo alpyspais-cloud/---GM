@@ -1,0 +1,32 @@
+# Секреты и локальная конфигурация
+.env
+.env.*
+!.env.example
+.secret_key
+
+# Локальная база данных и резервные копии
+db.sqlite3
+db.sqlite3-journal
+db.sqlite3-wal
+db.sqlite3-shm
+backups/
+
+# Пользовательские файлы и собранная статика
+media/
+staticfiles/
+
+# Виртуальное окружение и кэши
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.DS_Store
+
+# Логи и IDE
+*.log
+.idea/
+.vscode/

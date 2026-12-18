@@ -1,0 +1,58 @@
+{% extends 'base.html' %}
+{% block content %}
+<section class="detail-actions">
+    <a class="secondary-button" href="{% url 'contract_list' %}">← К договорам</a>
+    <div class="detail-action-buttons"><a class="secondary-button" href="{% url 'application_detail' contract.application.pk %}">Связанная заявка</a>{% if can_edit %}<a class="secondary-button" href="{% url 'contract_edit' contract.pk %}">Редактировать</a>{% endif %}<a class="secondary-button" href="{% url 'contract_docx' contract.pk %}">Скачать DOCX</a><a class="primary-button" href="{% url 'contract_pdf' contract.pk %}">Скачать PDF</a></div>
+</section>
+<section class="detail-grid">
+    <article class="panel detail-main">
+        <div class="panel-header"><div><span class="eyebrow">Договор</span><h2>{{ contract.registration_number }}</h2></div><span class="status-badge status-{{ contract.status }}">{{ contract.get_status_display }}</span></div>
+        <dl class="detail-list">
+            <div><dt>Заказчик</dt><dd>{{ contract.customer.counterparty.display_name }}</dd></div>
+            <div><dt>Исполнитель</dt><dd>{{ contract.executor.counterparty.display_name }}</dd></div>
+            <div><dt>Связанная заявка</dt><dd><a class="table-link" href="{% url 'application_detail' contract.application.pk %}">{{ contract.application.registration_number }}</a></dd></div>
+            <div><dt>Предмет договора</dt><dd>{{ contract.subject }}</dd></div>
+            <div><dt>Стоимость</dt><dd>{{ contract.amount }} {{ contract.currency }}</dd></div>
+            <div><dt>Срок выполнения</dt><dd>{{ contract.execution_term|default:"Не указан" }}</dd></div>
+            <div><dt>Дата заключения</dt><dd>{{ contract.conclusion_date|date:"d.m.Y"|default:"Не указана" }}</dd></div>
+            <div><dt>Срок действия</dt><dd>{{ contract.start_date|date:"d.m.Y"|default:"Не указано" }} — {{ contract.end_date|date:"d.m.Y"|default:"Не указано" }}</dd></div>
+        </dl>
+        <div class="description-block"><h3>Описание работ</h3><p>{{ contract.work_description|linebreaksbr }}</p></div>
+        {% if contract.additional_terms %}<div class="description-block"><h3>Дополнительные условия</h3><p>{{ contract.additional_terms|linebreaksbr }}</p></div>{% endif %}
+    </article>
+    <aside class="panel">
+        <div class="panel-header"><div><span class="eyebrow">Действия</span><h2>Согласование и подпись</h2></div></div>
+        {% if can_manage %}
+        {% if contract.status == 'draft' %}<form method="post" class="side-form">{% csrf_token %}<input type="hidden" name="action" value="prepared"><button class="primary-button" type="submit">Подготовить договор</button></form>{% endif %}
+        {% if contract.status == 'prepared' or contract.status == 'changes_required' %}<form method="post" class="side-form">{% csrf_token %}<input type="hidden" name="action" value="submit_review"><button class="primary-button" type="submit">Передать на согласование</button></form>{% endif %}
+        {% if contract.status == 'awaiting_customer' %}<form method="post" class="side-form">{% csrf_token %}<input type="hidden" name="action" value="send_to_sign"><button class="secondary-button" type="submit">Напомнить заказчику о подписании</button></form>{% endif %}
+        {% endif %}
+        {% if can_customer_act and contract.status == 'review' %}
+        <form method="post" class="side-form">{% csrf_token %}<input type="hidden" name="action" value="customer_approve"><button class="primary-button" type="submit">Согласовать договор</button></form>
+        <form method="post" class="side-form">{% csrf_token %}<input type="hidden" name="action" value="customer_changes"><button class="secondary-button" type="submit">Вернуть на доработку</button></form>
+        {% endif %}
+        {% if can_sign_eds %}
+        <div class="side-form">
+            <button class="primary-button eds-sign-button" type="button" data-target-type="contract" data-target-id="{{ contract.pk }}">Подписать ЭЦП</button>
+            <div class="eds-sign-result" data-eds-result></div>
+            <small class="field-help">Подпись формируется в NCALayer (CMS). Статус «Подписан» выставляется только после подтверждения официальной проверкой.</small>
+        </div>
+        {% elif contract.status == 'awaiting_customer' %}
+        <div class="description-block"><strong>Ожидает подписи заказчика по ЭЦП</strong><p>Договор перейдёт к исполнителю после подтверждённой подписи заказчика.</p></div>
+        {% elif contract.status == 'awaiting_executor' %}
+        <div class="description-block"><strong>Ожидает подписи исполнителя по ЭЦП</strong><p>Договор будет подписан сторонами после подтверждённой подписи исполнителя.</p></div>
+        {% endif %}
+        <div class="description-block"><strong>Подписи ЭЦП:</strong>{% for signature in contract.signatures.all %}<p>{{ signature.get_side_display }} — {{ signature.get_status_display }}{% if signature.verified_at %} ({{ signature.verified_at|date:"d.m.Y H:i" }}){% endif %}{% if signature.verification_error %}<br><small class="field-error">{{ signature.verification_error }}</small>{% endif %}</p>{% empty %}<p>Подписи ещё не подготовлены.</p>{% endfor %}</div>
+    </aside>
+</section>
+<section class="dashboard-grid lower">
+    <article class="panel">
+        <div class="panel-header"><div><span class="eyebrow">Версии</span><h2>История версий договора</h2></div></div>
+        <div class="activity-list">{% for version in contract.versions.all %}<div class="activity"><span class="activity-icon">§</span><div><strong>Версия {{ version.version_number }}</strong><small>{{ version.changed_by.username }} • {{ version.changed_at|date:"d.m.Y H:i" }} • {{ version.reason }}</small></div></div>{% empty %}<div class="empty-state compact"><strong>Версии не созданы</strong></div>{% endfor %}</div>
+    </article>
+    <article class="panel">
+        <div class="panel-header"><div><span class="eyebrow">История согласования</span><h2>Журнал статусов</h2></div></div>
+        <div class="activity-list">{% for history in contract.status_history.all %}<div class="activity"><span class="activity-icon">✓</span><div><strong>{{ history.get_old_status_display }} → {{ history.get_new_status_display }}</strong><small>{{ history.user.username }} • {{ history.created_at|date:"d.m.Y H:i" }}{% if history.description %} • {{ history.description }}{% endif %}</small></div></div>{% empty %}<div class="empty-state compact"><strong>История пуста</strong></div>{% endfor %}</div>
+    </article>
+</section>
+{% endblock %}

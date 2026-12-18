@@ -1,0 +1,12 @@
+{% extends 'base.html' %}
+{% block content %}
+<section class="toolbar">
+    <form class="filters" method="get"><select name="status"><option value="">Все статусы</option>{% for value,label in status_choices %}<option value="{{ value }}" {% if request.GET.status == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select><button class="secondary-button" type="submit">Применить</button></form>
+</section>
+<section class="panel">
+{% if remarks %}
+<div class="table-wrap"><table><thead><tr><th>Замечание</th><th>Проект</th><th>Категория</th><th>Автор</th><th>Статус</th><th>Дата</th></tr></thead><tbody>{% for remark in remarks %}<tr><td><a class="table-link" href="{% url 'remark_detail' remark.pk %}"><strong>{{ remark.title }}</strong></a></td><td>{{ remark.assignment.case.project.name }}</td><td><span class="category-{{ remark.category }}">{{ remark.get_category_display }}</span></td><td>{{ remark.author.get_full_name|default:remark.author.username }}</td><td><span class="status-badge">{{ remark.get_status_display }}</span></td><td>{{ remark.created_at|date:"d.m.Y" }}</td></tr>{% endfor %}</tbody></table></div>
+{% else %}<div class="empty-state"><span>△</span><strong>Замечания не найдены</strong><p>В доступном реестре замечаний пока нет записей.</p></div>{% endif %}
+</section>
+{% include 'core/pagination.html' with page_obj=remarks %}
+{% endblock %}

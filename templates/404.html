@@ -1,0 +1,6 @@
+{% load static %}
+<!doctype html>
+<html lang="ru">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Страница не найдена — НЦИС-КВЭ</title><link rel="stylesheet" href="{% static 'css/style.css' %}"></head>
+<body class="login-page"><main class="login-card error-card"><div class="login-brand"><span class="brand-mark">НЦ</span><div><strong>404</strong><span>Страница не найдена</span></div></div><p class="error-description">Запрошенная страница отсутствует или была перемещена.</p><a class="primary-button login-button" href="{% if user.is_authenticated %}{% url 'dashboard' %}{% else %}{% url 'login' %}{% endif %}">Вернуться в систему</a></main></body>
+</html>

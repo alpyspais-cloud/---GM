@@ -1,0 +1,59 @@
+{% extends 'base.html' %}
+{% block content %}
+<section class="metrics-grid">
+    <article class="metric-card"><div class="metric-icon red">▣</div><div><span>Всего проектов</span><strong>{{ total_projects }}</strong></div></article>
+    <article class="metric-card"><div class="metric-icon amber">◫</div><div><span>Проекты на экспертизе</span><strong>{{ review_projects }}</strong></div></article>
+    <article class="metric-card"><div class="metric-icon green">✓</div><div><span>Завершённые проекты</span><strong>{{ completed_projects }}</strong></div></article>
+    <article class="metric-card"><div class="metric-icon blue">↻</div><div><span>На доработке</span><strong>{{ revision_projects }}</strong></div></article>
+    <article class="metric-card"><div class="metric-icon dark">▤</div><div><span>Экспертные организации</span><strong>{{ organization_count }}</strong></div></article>
+    <article class="metric-card"><div class="metric-icon violet">◎</div><div><span>Экспертов</span><strong>{{ expert_count }}</strong></div></article>
+    <article class="metric-card"><div class="metric-icon rose">△</div><div><span>Открытые замечания</span><strong>{{ open_remarks }}</strong></div></article>
+</section>
+
+<section class="dashboard-grid">
+    <article class="panel chart-panel">
+        <div class="panel-header"><div><span class="eyebrow">Аналитика</span><h2>Проекты по статусам</h2></div></div>
+        {% if chart_data %}
+            <canvas id="projectStatusChart" data-values="{{ chart_data|safe }}"></canvas>
+        {% else %}
+            <div class="empty-state compact"><span>▥</span><strong>Нет данных для графика</strong><p>Проекты появятся после их создания.</p></div>
+        {% endif %}
+    </article>
+    <article class="panel notifications-panel">
+        <div class="panel-header"><div><span class="eyebrow">Центр событий</span><h2>Уведомления</h2></div></div>
+        <div class="notification-list">
+            {% if open_remarks %}<div class="notification"><span class="notification-mark"></span><div><strong>Новые замечания требуют внимания</strong><small>Количество открытых замечаний: {{ open_remarks }}</small></div></div>{% endif %}
+            {% if revision_projects %}<div class="notification"><span class="notification-mark amber"></span><div><strong>Проекты находятся на доработке</strong><small>{{ revision_projects }} проект(ов) требуют действий</small></div></div>{% endif %}
+            {% if not open_remarks and not revision_projects %}<div class="empty-state compact"><strong>Новых уведомлений нет</strong></div>{% endif %}
+        </div>
+    </article>
+</section>
+
+<section class="dashboard-grid lower">
+    <article class="panel">
+        <div class="panel-header"><div><span class="eyebrow">Реестр</span><h2>Последние проекты</h2></div><a href="{% url 'project_list' %}" class="text-link">Все проекты →</a></div>
+        {% if recent_projects %}
+        <div class="table-wrap"><table><thead><tr><th>Проект</th><th>Организация</th><th>Статус</th><th>Дата</th></tr></thead><tbody>
+        {% for project in recent_projects %}<tr><td><a class="table-link" href="{% url 'project_detail' project.pk %}">{{ project.name }}</a></td><td>{{ project.organization.name }}</td><td><span class="status-badge status-{{ project.status }}">{{ project.get_status_display }}</span></td><td>{{ project.created_at|date:"d.m.Y" }}</td></tr>{% endfor %}
+        </tbody></table></div>
+        {% else %}<div class="empty-state"><span>▣</span><strong>Проектов пока нет</strong><p>Создайте первый проект в реестре.</p></div>{% endif %}
+    </article>
+    <article class="panel">
+        <div class="panel-header"><div><span class="eyebrow">Журнал</span><h2>Последние экспертные действия</h2></div><a href="{% url 'expertise_list' %}" class="text-link">Все дела →</a></div>
+        {% if recent_cases %}
+        <div class="activity-list">{% for case in recent_cases %}<div class="activity"><span class="activity-icon">◫</span><div><strong>{{ case.project.name }}</strong><small>{{ case.get_status_display }} • {{ case.updated_at|date:"d.m.Y H:i" }}</small></div></div>{% endfor %}</div>
+        {% else %}<div class="empty-state"><span>◫</span><strong>Экспертных действий нет</strong><p>Новые дела появятся в этом журнале.</p></div>{% endif %}
+    </article>
+</section>
+{% endblock %}
+{% block extra_js %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+<script>
+const canvas=document.getElementById('projectStatusChart');
+if(canvas){
+  let rows=[];
+  try{rows=JSON.parse(canvas.dataset.values.replaceAll("'",'"'));}catch(e){rows=[];}
+  if(rows.length && window.Chart)new Chart(canvas,{type:'doughnut',data:{labels:rows.map(r=>r.label),datasets:[{data:rows.map(r=>r.value),backgroundColor:['#761C29','#B52C3D','#2C6B56','#A67C3D','#5C6473','#888888'],borderWidth:0}]},options:{responsive:true,maintainAspectRatio:false,cutout:'68%',plugins:{legend:{position:'bottom',labels:{boxWidth:10,boxHeight:10,padding:16,color:'#555'}}}}});
+}
+</script>
+{% endblock %}

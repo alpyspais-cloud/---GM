@@ -1,0 +1,75 @@
+{% extends 'base.html' %}
+{% block content %}
+<section class="toolbar analytics-toolbar">
+    <form class="filters analytics-filters" method="get">
+        <input type="date" name="date_from" value="{{ request.GET.date_from }}" aria-label="Дата начала">
+        <input type="date" name="date_to" value="{{ request.GET.date_to }}" aria-label="Дата окончания">
+        <select name="organization"><option value="">Все организации</option>{% for organization in organizations %}<option value="{{ organization.pk }}" {% if request.GET.organization == organization.pk|stringformat:"s" %}selected{% endif %}>{{ organization.name }}</option>{% endfor %}</select>
+        <select name="project_status"><option value="">Все статусы проектов</option>{% for value,label in project_status_choices %}<option value="{{ value }}" {% if request.GET.project_status == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+        <select name="case_status"><option value="">Все статусы дел</option>{% for value,label in case_status_choices %}<option value="{{ value }}" {% if request.GET.case_status == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+        <select name="remark_category"><option value="">Все категории замечаний</option>{% for value,label in remark_category_choices %}<option value="{{ value }}" {% if request.GET.remark_category == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+        <button class="secondary-button" type="submit">Применить</button>
+    </form>
+    <div class="detail-action-buttons">
+        <a class="secondary-button" href="{% url 'analytics_export' 'pdf' %}?{{ request.GET.urlencode }}">PDF</a>
+        <a class="primary-button" href="{% url 'analytics_export' 'xlsx' %}?{{ request.GET.urlencode }}">Excel</a>
+    </div>
+</section>
+
+<section class="metrics-grid analytics-metrics">
+    <article class="metric-card"><div class="metric-icon red">▣</div><div><span>Всего проектов</span><strong>{{ total_projects }}</strong></div></article>
+    <article class="metric-card"><div class="metric-icon amber">◫</div><div><span>Активные проекты</span><strong>{{ active_projects }}</strong></div></article>
+    <article class="metric-card"><div class="metric-icon green">✓</div><div><span>Завершённые проекты</span><strong>{{ completed_projects }}</strong></div></article>
+    <article class="metric-card"><div class="metric-icon blue">◫</div><div><span>Экспертных дел</span><strong>{{ total_cases }}</strong></div></article>
+    <article class="metric-card"><div class="metric-icon dark">▤</div><div><span>Организаций</span><strong>{{ organization_count }}</strong></div></article>
+    <article class="metric-card"><div class="metric-icon violet">◎</div><div><span>Экспертов</span><strong>{{ expert_count }}</strong></div></article>
+    <article class="metric-card"><div class="metric-icon rose">△</div><div><span>Открытые замечания</span><strong>{{ open_remarks }}</strong></div></article>
+    <article class="metric-card"><div class="metric-icon red">⌛</div><div><span>Просроченные дела</span><strong>{{ overdue_cases }}</strong></div></article>
+</section>
+
+<section class="dashboard-grid analytics-charts">
+    <article class="panel chart-panel"><div class="panel-header"><div><span class="eyebrow">Динамика</span><h2>Поступление проектов</h2></div></div><canvas id="projectMonthChart" data-labels="{{ month_chart_labels|safe }}" data-projects="{{ month_project_counts|safe }}" data-completed="{{ month_completed_counts|safe }}"></canvas></article>
+    <article class="panel chart-panel"><div class="panel-header"><div><span class="eyebrow">Распределение</span><h2>Проекты по статусам</h2></div></div><canvas id="projectStatusChart" data-values="{{ project_status_chart|safe }}"></canvas></article>
+    <article class="panel chart-panel"><div class="panel-header"><div><span class="eyebrow">Экспертиза</span><h2>Дела по статусам</h2></div></div><canvas id="caseStatusChart" data-values="{{ case_status_chart|safe }}"></canvas></article>
+    <article class="panel chart-panel"><div class="panel-header"><div><span class="eyebrow">Контроль качества</span><h2>Замечания по категориям</h2></div></div><canvas id="remarkCategoryChart" data-values="{{ remark_category_chart|safe }}"></canvas></article>
+</section>
+
+<section class="dashboard-grid lower analytics-reports">
+    <article class="panel">
+        <div class="panel-header"><div><span class="eyebrow">Организации</span><h2>Активность организаций</h2></div></div>
+        {% if organization_reports %}
+        <div class="table-wrap"><table><thead><tr><th>Организация</th><th>Проектов</th><th>Экспертных дел</th></tr></thead><tbody>{% for row in organization_reports %}<tr><td><strong>{{ row.name }}</strong></td><td>{{ row.project_count }}</td><td>{{ row.case_count }}</td></tr>{% endfor %}</tbody></table></div>
+        {% else %}<div class="empty-state compact"><strong>Нет данных по организациям</strong></div>{% endif %}
+    </article>
+    <article class="panel">
+        <div class="panel-header"><div><span class="eyebrow">Эксперты</span><h2>Выполнение заданий</h2></div></div>
+        {% if expert_reports %}
+        <div class="table-wrap"><table><thead><tr><th>Эксперт</th><th>Заданий</th><th>Выполнено</th></tr></thead><tbody>{% for row in expert_reports %}<tr><td><strong>{% if row.expert__last_name or row.expert__first_name %}{{ row.expert__last_name }} {{ row.expert__first_name }}{% else %}{{ row.expert__username }}{% endif %}</strong></td><td>{{ row.assignment_count }}</td><td>{{ row.completed_count }}</td></tr>{% endfor %}</tbody></table></div>
+        {% else %}<div class="empty-state compact"><strong>Нет данных по экспертам</strong></div>{% endif %}
+    </article>
+</section>
+{% endblock %}
+{% block extra_js %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+<script>
+function chartRows(canvas) {
+  try { return JSON.parse(canvas.dataset.values.replaceAll("'", '"')); } catch (error) { return []; }
+}
+function chartArray(value) {
+  try { return JSON.parse(value.replaceAll("'", '"')); } catch (error) { return []; }
+}
+function doughnut(canvas, id) {
+  if (!canvas || !window.Chart) return;
+  const rows = chartRows(canvas);
+  if (!rows.length) return;
+  new Chart(canvas, {type:'doughnut',data:{labels:rows.map(r=>r.label),datasets:[{data:rows.map(r=>r.value),backgroundColor:['#761C29','#B52C3D','#2C6B56','#A67C3D','#5C6473','#888888'],borderWidth:0}]},options:{responsive:true,maintainAspectRatio:false,cutout:'68%',plugins:{legend:{position:'bottom',labels:{boxWidth:10,boxHeight:10,padding:12}}}}});
+}
+const monthCanvas=document.getElementById('projectMonthChart');
+if(monthCanvas && window.Chart){
+  new Chart(monthCanvas,{type:'line',data:{labels:chartArray(monthCanvas.dataset.labels),datasets:[{label:'Новые проекты',data:chartArray(monthCanvas.dataset.projects),borderColor:'#761C29',backgroundColor:'rgba(118,28,41,.08)',fill:true,tension:.35},{label:'Завершённые дела',data:chartArray(monthCanvas.dataset.completed),borderColor:'#2C6B56',backgroundColor:'rgba(44,107,86,.08)',fill:false,tension:.35}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'bottom'}},scales:{y:{beginAtZero:true,ticks:{precision:0}}}}});
+}
+doughnut(document.getElementById('projectStatusChart'));
+doughnut(document.getElementById('caseStatusChart'));
+doughnut(document.getElementById('remarkCategoryChart'));
+</script>
+{% endblock %}

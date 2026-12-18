@@ -1,0 +1,11 @@
+{% extends 'base.html' %}
+{% block content %}
+<section class="form-layout"><article class="panel form-panel">
+<div class="panel-header"><div><span class="eyebrow">{% if application %}{{ application.registration_number }}{% else %}Новая заявка{% endif %}</span><h2>{% if application %}Редактирование заявки{% else %}Данные заявки{% endif %}</h2></div></div>
+<form method="post">{% csrf_token %}
+<div class="form-grid">{% for field in form %}<div class="form-field {% if field.name == 'description' or field.name == 'comment' %}full{% endif %}"><label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{% if field.help_text %}<small class="field-help">{{ field.help_text }}</small>{% endif %}{% if field.errors %}<div class="field-error">{{ field.errors|striptags }}</div>{% endif %}</div>{% endfor %}</div>
+{% if form.non_field_errors %}<div class="form-errors">{{ form.non_field_errors }}</div>{% endif %}
+<div class="form-actions"><a class="secondary-button" href="{% if application %}{% url 'application_detail' application.pk %}{% else %}{% url 'application_list' %}{% endif %}">Отмена</a><button class="primary-button" type="submit">{% if application %}Сохранить изменения{% else %}Создать черновик{% endif %}</button></div>
+</form>
+</article></section>
+{% endblock %}

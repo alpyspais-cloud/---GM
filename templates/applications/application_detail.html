@@ -1,0 +1,105 @@
+{% extends 'base.html' %}
+{% block content %}
+<section class="detail-actions">
+    <a class="secondary-button" href="{% url 'application_list' %}">← К реестру заявок</a>
+    {% if can_edit %}<a class="secondary-button" href="{% url 'application_edit' application.pk %}">Редактировать</a>{% endif %}
+    {% if can_manage %}
+        {% if application.status == 'waiting_contract' %}
+            {% if application.contract %}
+                <a class="primary-button" href="{% url 'contract_detail' application.contract.pk %}">Открыть договор</a>
+            {% else %}
+                <a class="primary-button" href="{% url 'contract_create' application.pk %}">Создать договор</a>
+            {% endif %}
+        {% endif %}
+    {% endif %}
+</section>
+<section class="detail-grid">
+    <article class="panel detail-main">
+        <div class="panel-header"><div><span class="eyebrow">{{ application.registration_number }}</span><h2>{{ application.title }}</h2></div><span class="status-badge status-{{ application.status }}">{{ application.get_status_display }}</span></div>
+        <dl class="detail-list">
+            <div><dt>Заказчик</dt><dd>{{ application.customer.counterparty.display_name }}</dd></div>
+            <div><dt>Исполнитель</dt><dd>{{ application.executor.counterparty.display_name|default:"Не назначен" }}</dd></div>
+            <div><dt>Тип услуги</dt><dd>{{ application.service_type }}</dd></div>
+            <div><dt>Объект экспертизы</dt><dd>{{ application.object_name }}</dd></div>
+            <div><dt>Адрес объекта</dt><dd>{{ application.object_address|default:"Не указан" }}</dd></div>
+            <div><dt>Желаемый срок</dt><dd>{{ application.desired_deadline|date:"d.m.Y"|default:"Не установлен" }}</dd></div>
+            <div><dt>Создатель</dt><dd>{{ application.created_by.get_full_name|default:application.created_by.username }}</dd></div>
+            <div><dt>Дата создания</dt><dd>{{ application.created_at|date:"d.m.Y H:i" }}</dd></div>
+        </dl>
+        <div class="description-block"><h3>Описание работ</h3><p>{{ application.description|linebreaksbr }}</p></div>
+        {% if application.comment %}<div class="description-block"><h3>Комментарий</h3><p>{{ application.comment|linebreaksbr }}</p></div>{% endif %}
+    </article>
+    <aside class="panel">
+        <div class="panel-header"><div><span class="eyebrow">Действия</span><h2>Управление заявкой</h2></div></div>
+        {% if can_manage %}
+        <form method="post" class="side-form">
+            {% csrf_token %}<input type="hidden" name="assignment_submit" value="1">
+            {{ assignment_form.executor }}
+            {% if assignment_form.executor.errors %}<div class="field-error">{{ assignment_form.executor.errors|striptags }}</div>{% endif %}
+            {% if assignment_form.non_field_errors %}<div class="field-error">{{ assignment_form.non_field_errors }}</div>{% endif %}
+            <button class="primary-button" type="submit">Назначить исполнителя</button>
+        </form>
+        {% endif %}
+        {% if can_change_status %}
+        <form method="post" class="side-form">
+            {% csrf_token %}<input type="hidden" name="status_submit" value="1">
+            {{ status_form.status }}
+            {{ status_form.description }}
+            {% if status_form.status.errors %}<div class="field-error">{{ status_form.status.errors|striptags }}</div>{% endif %}
+            <button class="primary-button" type="submit">Изменить статус</button>
+        </form>
+        {% endif %}
+    </aside>
+</section>
+<section class="dashboard-grid lower">
+    <article class="panel">
+        <div class="panel-header"><div><span class="eyebrow">Документы</span><h2>Прикреплённые документы</h2></div></div>
+        {% if documents %}
+        <div class="activity-list">{% for document in documents %}<a class="activity" href="{% url 'document_detail' document.pk %}"><span class="activity-icon">▱</span><div><strong>{{ document.title }}</strong><small>{{ document.uploaded_at|date:"d.m.Y" }}</small></div></a>{% endfor %}</div>
+        {% else %}<div class="empty-state compact"><strong>Документы не прикреплены</strong></div>{% endif %}
+    </article>
+    <article class="panel chat-panel" id="applicationChat" data-messages-url="{% url 'chat_messages' application.pk %}" data-send-url="{% url 'chat_send' application.pk %}">
+        <div class="panel-header"><div><span class="eyebrow">Переписка</span><h2>Заказчик и исполнитель {% if unread_chat_count %}<span class="unread-badge">{{ unread_chat_count }}</span>{% endif %}</h2></div></div>
+        {% if can_chat_application %}
+        <div class="chat-participants"><span>Заказчик: <strong>{{ application.customer.counterparty.display_name }}</strong></span><span>Исполнитель: <strong>{{ application.executor.counterparty.display_name|default:"Не назначен" }}</strong></span></div>
+        <div class="chat-messages" id="chatMessages">
+            {% for chat_message in chat_messages %}
+            <article class="chat-message {% if chat_message.author_id == request.user.id %}mine{% endif %}" data-message-id="{{ chat_message.pk }}">
+                <strong>{{ chat_message.author.get_full_name|default:chat_message.author.username }}</strong>
+                <time>{{ chat_message.created_at|date:"d.m.Y H:i" }}</time>
+                {% if chat_message.text %}<p>{{ chat_message.text|linebreaksbr }}</p>{% endif %}
+                {% for attachment in chat_message.attachments.all %}
+                {% if attachment.mime_type|slice:":6" == "image/" %}
+                <a class="chat-attachment" href="{% url 'chat_attachment_download' attachment.pk %}" target="_blank"><img class="chat-image-preview" src="{% url 'chat_attachment_download' attachment.pk %}" alt="{{ attachment.original_name }}"></a>
+                {% elif attachment.mime_type|slice:":6" == "video/" %}
+                <video class="chat-video-preview" controls preload="metadata"><source src="{% url 'chat_attachment_download' attachment.pk %}" type="{{ attachment.mime_type }}"></video>
+                {% else %}
+                <a class="chat-attachment" href="{% url 'chat_attachment_download' attachment.pk %}">
+                    {{ attachment.original_name }}
+                </a>
+                {% endif %}
+                {% endfor %}
+            </article>
+            {% empty %}<div class="empty-state compact"><strong>Сообщений пока нет</strong></div>{% endfor %}
+        </div>
+        <form class="chat-form" id="chatForm" enctype="multipart/form-data">
+            {% csrf_token %}
+            <textarea name="text" rows="3" placeholder="Введите сообщение"></textarea>
+            <div class="chat-form-actions">
+                <label class="secondary-button chat-file-label">Файл<input type="file" name="attachments" multiple accept=".jpg,.jpeg,.png,.gif,.webp,.mp4,.webm,.pdf,.doc,.docx,.xls,.xlsx,.txt"></label>
+                <button class="primary-button" type="submit">Отправить</button>
+            </div>
+            <div class="chat-error" id="chatError"></div>
+        </form>
+        {% else %}
+        <div class="empty-state compact"><strong>Чат недоступен для этой роли</strong></div>
+        {% endif %}
+    </article>
+</section>
+<section class="panel section-panel">
+    <div class="panel-header"><div><span class="eyebrow">Журнал</span><h2>История статусов и действий</h2></div></div>
+    <div class="activity-list">
+        {% for event in application.events.all %}<div class="activity"><span class="activity-icon">✓</span><div><strong>{{ event.action }}</strong><small>{{ event.user.username }} • {{ event.created_at|date:"d.m.Y H:i" }}{% if event.description %} • {{ event.description }}{% endif %}</small></div></div>{% empty %}<div class="empty-state compact"><strong>История действий пустая</strong></div>{% endfor %}
+    </div>
+</section>
+{% endblock %}

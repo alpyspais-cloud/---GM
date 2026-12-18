@@ -1,0 +1,64 @@
+{% extends 'base.html' %}
+{% block content %}
+<section class="detail-actions">
+    <a class="secondary-button" href="{% url 'executor_list' %}">← К реестру</a>
+    {% if can_manage %}
+    <div class="detail-action-buttons">
+        <a class="secondary-button" href="{% url 'executor_edit' record.pk %}">Редактировать</a>
+        <form method="post" action="{% url 'executor_toggle' record.pk %}">
+            {% csrf_token %}
+            <button class="{% if record.is_active %}secondary-button{% else %}primary-button{% endif %}" type="submit">{% if record.is_active %}Деактивировать{% else %}Активировать{% endif %}</button>
+        </form>
+    </div>
+    {% endif %}
+</section>
+<section class="detail-grid">
+    <article class="panel detail-main">
+        <div class="panel-header"><div><span class="eyebrow">Карточка исполнителя</span><h2>{{ record.display_name }}</h2></div>{% if record.is_active %}<span class="status-badge status-completed">Активен</span>{% else %}<span class="status-badge">Неактивен</span>{% endif %}</div>
+        <dl class="detail-list">
+            <div><dt>Тип лица</dt><dd>{{ record.get_party_type_display }}</dd></div>
+            <div><dt>{% if record.party_type == 'physical' %}ИИН{% else %}БИН{% endif %}</dt><dd>{% if can_manage %}{{ record.iin_bin }}{% else %}Скрыт для вашей роли{% endif %}</dd></div>
+            {% if record.party_type == 'physical' %}
+            <div><dt>ФИО</dt><dd>{{ record.full_name }}</dd></div>
+            {% else %}
+            <div><dt>Наименование организации</dt><dd>{{ record.organization_name }}</dd></div>
+            <div><dt>Представитель</dt><dd>{{ record.representative|default:"Не указан" }}</dd></div>
+            <div><dt>Юридический адрес</dt><dd>{{ record.legal_address|default:"Не указан" }}</dd></div>
+            {% endif %}
+            <div><dt>Телефон</dt><dd>{{ record.phone|default:"Не указан" }}</dd></div>
+            <div><dt>E-mail</dt><dd>{{ record.email|default:"Не указан" }}</dd></div>
+            <div><dt>Адрес</dt><dd>{{ record.address|default:"Не указан" }}</dd></div>
+            <div><dt>Специализации</dt><dd>{% for specialization in executor.specializations.all %}{{ specialization.name }}{% if not forloop.last %}, {% endif %}{% empty %}Не указаны{% endfor %}</dd></div>
+            <div><dt>Дата регистрации</dt><dd>{{ record.created_at|date:"d.m.Y H:i" }}</dd></div>
+        </dl>
+        {% if executor.description %}<div class="description-block"><h3>Описание деятельности</h3><p>{{ executor.description|linebreaksbr }}</p></div>{% endif %}
+    </article>
+    <aside class="panel">
+        <div class="panel-header"><div><span class="eyebrow">История работ</span><h2>Заявки и выполненные работы</h2></div><span class="status-badge">{{ applications_count }} заявок · {{ contracts_count }} договоров</span></div>
+        <h3>Последние заявки</h3>
+        <div class="activity-list">
+            {% for item in applications %}
+            <a class="activity" href="{% url 'application_detail' item.pk %}"><span class="activity-icon">▧</span><div><strong>{{ item.registration_number }} — {{ item.title }}</strong><small>{{ item.get_status_display }} • {{ item.created_at|date:"d.m.Y" }} • {{ item.customer.counterparty.display_name }}</small></div></a>
+            {% empty %}<div class="empty-state compact"><strong>Заявок пока нет</strong></div>{% endfor %}
+        </div>
+        <h3>Договоры</h3>
+        <div class="activity-list">
+            {% for item in contracts %}
+            <a class="activity" href="{% url 'contract_detail' item.pk %}"><span class="activity-icon">§</span><div><strong>{{ item.registration_number }} — {{ item.subject }}</strong><small>{{ item.get_status_display }} • {{ item.amount }} {{ item.currency }} • {{ item.created_at|date:"d.m.Y" }}</small></div></a>
+            {% empty %}<div class="empty-state compact"><strong>Договоров пока нет</strong></div>{% endfor %}
+        </div>
+        <h3>Выполнение работ</h3>
+        <div class="activity-list">
+            {% for item in executions %}
+            <a class="activity" href="{% url 'execution_detail' item.pk %}"><span class="activity-icon">◉</span><div><strong>{{ item.registration_number }} — {{ item.title }}</strong><small>{{ item.get_status_display }} • {{ item.progress }}% • {{ item.created_at|date:"d.m.Y" }}</small></div></a>
+            {% empty %}<div class="empty-state compact"><strong>Выполнений работ пока нет</strong></div>{% endfor %}
+        </div>
+        <h3>Акты выполненных работ</h3>
+        <div class="activity-list">
+            {% for item in acts %}
+            <a class="activity" href="{% url 'act_detail' item.pk %}"><span class="activity-icon">≡</span><div><strong>{{ item.registration_number }}</strong><small>{{ item.get_status_display }} • {{ item.amount }} {{ item.contract.currency }} • {{ item.formed_at|date:"d.m.Y" }}</small></div></a>
+            {% empty %}<div class="empty-state compact"><strong>АВР пока нет</strong></div>{% endfor %}
+        </div>
+    </aside>
+</section>
+{% endblock %}

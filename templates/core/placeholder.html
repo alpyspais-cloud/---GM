@@ -1,0 +1,4 @@
+{% extends 'base.html' %}
+{% block content %}
+<section class="panel empty-state large-empty"><span class="placeholder-icon">{% if active_nav == 'documents' %}▱{% elif active_nav == 'conclusions' %}✓{% else %}⚙{% endif %}</span><strong>{{ page_title }}</strong><p>Раздел подключён к навигации и готов к дальнейшей доработке рабочих сценариев.</p></section>
+{% endblock %}

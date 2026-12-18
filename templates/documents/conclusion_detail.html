@@ -1,0 +1,30 @@
+{% extends 'base.html' %}
+{% block content %}
+<section class="detail-actions">
+<a class="secondary-button" href="{% url 'conclusion_list' %}">← К заключениям</a>
+<div class="detail-action-buttons"><a class="secondary-button" href="{% url 'conclusion_preview' conclusion.pk %}">Предварительный просмотр</a><a class="secondary-button" href="{% url 'conclusion_docx' conclusion.pk %}">Скачать DOCX</a><a class="primary-button" href="{% url 'conclusion_pdf' conclusion.pk %}">Скачать PDF</a></div>
+</section>
+<section class="detail-grid">
+<article class="panel detail-main">
+<div class="panel-header"><div><span class="eyebrow">Экспертное заключение</span><h2>{{ conclusion.registration_number }}</h2></div><span class="status-badge">{{ conclusion.get_status_display }}</span></div>
+<dl class="detail-list">
+<div><dt>Проект</dt><dd>{{ conclusion.project.name }}</dd></div>
+<div><dt>Заказчик</dt><dd>{{ conclusion.project.customer_name }}</dd></div>
+<div><dt>Проектировщик</dt><dd>{{ conclusion.project.designer_name }}</dd></div>
+<div><dt>Экспертное дело</dt><dd><a class="table-link" href="{% url 'expertise_detail' conclusion.expertise_case.pk %}">Дело №{{ conclusion.expertise_case.pk }}</a></dd></div>
+<div><dt>Итоговый вывод</dt><dd>{{ conclusion.get_final_result_display }}</dd></div>
+<div><dt>Дата формирования</dt><dd>{{ conclusion.created_at|date:"d.m.Y H:i" }}</dd></div>
+</dl>
+<div class="description-block"><h3>Результаты рассмотрения</h3><p>{{ conclusion.review_result|linebreaksbr }}</p></div>
+</article>
+<aside class="panel">
+<div class="panel-header"><div><span class="eyebrow">Статус документа</span><h2>Управление заключением</h2></div></div>
+{% if can_change_status %}<form method="post" class="side-form">{% csrf_token %}<input type="hidden" name="status_submit" value="1">{{ status_form.status }}<button class="primary-button" type="submit">Сохранить статус</button></form>{% else %}<div class="description-block"><p>{{ conclusion.get_status_display }}</p></div>{% endif %}
+<div class="description-block"><small>ЭЦП не применяется: документ находится в статусе предварительного оформления.</small></div>
+</aside>
+</section>
+<section class="panel section-panel">
+<div class="panel-header"><div><span class="eyebrow">Журнал статусов</span><h2>История изменения</h2></div></div>
+<div class="activity-list">{% for item in conclusion.status_history.all %}<div class="activity"><span class="activity-icon">✓</span><div><strong>{{ item.status }}</strong><small>{{ item.changed_by.username }} • {{ item.changed_at|date:"d.m.Y H:i" }}</small></div></div>{% empty %}<div class="empty-state compact"><strong>История пока пуста</strong></div>{% endfor %}</div>
+</section>
+{% endblock %}

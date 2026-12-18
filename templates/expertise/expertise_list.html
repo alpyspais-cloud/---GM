@@ -1,0 +1,28 @@
+{% extends 'base.html' %}
+{% block content %}
+<section class="toolbar">
+    <form class="filters" method="get">
+        <input type="search" name="q" value="{{ request.GET.q }}" placeholder="Поиск по названию проекта">
+        <select name="status"><option value="">Все статусы</option>{% for value,label in status_choices %}<option value="{{ value }}" {% if request.GET.status == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+        <button class="secondary-button" type="submit">Применить</button>
+    </form>
+</section>
+<section class="panel">
+{% if cases %}
+<div class="table-wrap"><table><thead><tr><th>Номер дела</th><th>Проект</th><th>Руководитель</th><th>Дата создания</th><th>Срок завершения</th><th>Статус</th><th>Эксперты</th><th>Замечания</th><th></th></tr></thead><tbody>
+{% for case in cases %}<tr>
+<td><strong>Дело №{{ case.pk }}</strong></td>
+<td><a class="table-link" href="{% url 'expertise_detail' case.pk %}">{{ case.project.name }}</a></td>
+<td>{{ case.manager.get_full_name|default:case.manager.username }}</td>
+<td>{{ case.created_at|date:"d.m.Y" }}</td>
+<td>{{ case.deadline|date:"d.m.Y"|default:"Не установлен" }}</td>
+<td><span class="status-badge status-{{ case.status }}">{{ case.get_status_display }}</span></td>
+<td>{{ case.expert_count }}</td>
+<td><span class="count-badge">{{ case.open_remarks }}</span></td>
+<td><a class="row-action" href="{% url 'expertise_detail' case.pk %}">Открыть →</a></td>
+</tr>{% endfor %}
+</tbody></table></div>
+{% else %}<div class="empty-state"><span>◫</span><strong>Экспертных дел пока нет</strong><p>Дела появятся после создания экспертных записей в системе.</p></div>{% endif %}
+</section>
+{% include 'core/pagination.html' with page_obj=cases %}
+{% endblock %}

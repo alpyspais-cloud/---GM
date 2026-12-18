@@ -1,0 +1,20 @@
+{% extends 'base.html' %}
+{% block content %}
+<section class="toolbar">
+    <form class="filters" method="get">
+        <input type="search" name="q" value="{{ request.GET.q }}" placeholder="Номер или название работ">
+        <select name="status"><option value="">Все статусы</option>{% for value,label in status_choices %}<option value="{{ value }}" {% if request.GET.status == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+        <select name="executor"><option value="">Все исполнители</option>{% for executor in executors %}<option value="{{ executor.pk }}" {% if request.GET.executor == executor.pk|stringformat:"s" %}selected{% endif %}>{{ executor.counterparty.display_name }}</option>{% endfor %}</select>
+        <input type="date" name="date_from" value="{{ request.GET.date_from }}" aria-label="Дата с">
+        <input type="date" name="date_to" value="{{ request.GET.date_to }}" aria-label="Дата по">
+        <button class="secondary-button" type="submit">Применить</button>
+    </form>
+</section>
+<section class="panel">
+{% if executions %}
+<div class="table-wrap"><table><thead><tr><th>Номер</th><th>Название</th><th>Исполнитель</th><th>Статус</th><th>Прогресс</th><th>Плановый срок</th><th></th></tr></thead><tbody>
+{% for execution in executions %}<tr><td><strong>{{ execution.registration_number }}</strong></td><td>{{ execution.title }}</td><td>{{ execution.executor.counterparty.display_name }}</td><td><span class="status-badge">{{ execution.get_status_display }}</span></td><td><div class="progress-track" title="{{ execution.progress }}%"><span style="width: {{ execution.progress }}%"></span></div><small>{{ execution.progress }}%</small></td><td>{{ execution.planned_end_date|date:"d.m.Y"|default:"Не установлен" }}</td><td><a class="row-action" href="{% url 'execution_detail' execution.pk %}">Открыть →</a></td></tr>{% endfor %}</tbody></table></div>
+{% include 'core/pagination.html' with page_obj=executions %}
+{% else %}<div class="empty-state"><span>◉</span><strong>Выполнение работ не найдено</strong><p>Измените фильтры или создайте выполнение из карточки договора.</p></div>{% endif %}
+</section>
+{% endblock %}

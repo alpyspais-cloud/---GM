@@ -1,0 +1,21 @@
+{% extends 'base.html' %}
+{% block content %}
+<section class="toolbar">
+    <form class="filters" method="get">
+        <input type="search" name="q" value="{{ request.GET.q }}" placeholder="Поиск по логину">
+        {% if not experts_only %}<select name="role"><option value="">Все роли</option>{% for value,label in role_choices %}<option value="{{ value }}" {% if request.GET.role == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>{% endif %}
+        <select name="organization"><option value="">Все организации</option>{% for organization in organizations %}<option value="{{ organization.pk }}" {% if request.GET.organization == organization.pk|stringformat:"s" %}selected{% endif %}>{{ organization.name }}</option>{% endfor %}</select>
+        <button class="secondary-button" type="submit">Применить</button>
+    </form>
+</section>
+<section class="panel">
+    {% if profiles %}
+    <div class="table-wrap"><table><thead><tr><th>Пользователь</th><th>Логин</th><th>Организация</th><th>Роль</th><th>Телефон</th></tr></thead><tbody>
+    {% for profile in profiles %}<tr><td><strong>{{ profile.user.get_full_name|default:"Не указано" }}</strong></td><td>{{ profile.user.username }}</td><td>{{ profile.organization.name|default:"Не указана" }}</td><td><span class="role-badge">{{ profile.get_role_display }}</span></td><td>{{ profile.phone|default:"Не указан" }}</td></tr>{% endfor %}
+    </tbody></table></div>
+    {% else %}
+    <div class="empty-state"><span>♙</span><strong>Пользователи не найдены</strong><p>Измените фильтр или создайте профили пользователей.</p></div>
+    {% endif %}
+</section>
+{% include 'core/pagination.html' with page_obj=profiles %}
+{% endblock %}

@@ -1,0 +1,13 @@
+{% extends 'base.html' %}
+{% block content %}
+<section class="toolbar">
+<form class="filters" method="get"><input type="search" name="q" value="{{ request.GET.q }}" placeholder="Поиск по номеру или проекту"><select name="status"><option value="">Все статусы</option>{% for value,label in status_choices %}<option value="{{ value }}" {% if request.GET.status == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select><button class="secondary-button" type="submit">Применить</button></form>
+</section>
+<section class="panel">
+{% if conclusions %}
+<div class="table-wrap"><table><thead><tr><th>Регистрационный номер</th><th>Проект</th><th>Итоговый вывод</th><th>Статус</th><th>Дата</th><th></th></tr></thead><tbody>
+{% for conclusion in conclusions %}<tr><td><strong>{{ conclusion.registration_number }}</strong></td><td>{{ conclusion.project.name }}</td><td>{{ conclusion.get_final_result_display }}</td><td><span class="status-badge">{{ conclusion.get_status_display }}</span></td><td>{{ conclusion.created_at|date:"d.m.Y" }}</td><td><a class="row-action" href="{% url 'conclusion_detail' conclusion.pk %}">Открыть →</a></td></tr>{% endfor %}
+</tbody></table></div>
+{% else %}<div class="empty-state"><span>✓</span><strong>Заключения не найдены</strong><p>Заключение создаётся на странице завершённого экспертного дела.</p></div>{% endif %}
+</section>
+{% endblock %}

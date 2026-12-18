@@ -1,0 +1,29 @@
+{% extends 'base.html' %}
+{% block content %}
+<section class="toolbar">
+    <form class="filters" method="get">
+        <input type="search" name="q" value="{{ request.GET.q }}" placeholder="Поиск по названию или номеру">
+        <select name="type"><option value="">Все типы</option>{% for value,label in type_choices %}<option value="{{ value }}" {% if request.GET.type == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+        <select name="status"><option value="">Все статусы</option>{% for value,label in status_choices %}<option value="{{ value }}" {% if request.GET.status == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+        <select name="author"><option value="">Все авторы</option>{% for author in authors %}<option value="{{ author.pk }}" {% if request.GET.author == author.pk|stringformat:"s" %}selected{% endif %}>{{ author.get_full_name|default:author.username }}</option>{% endfor %}</select>
+        <input type="date" name="date_from" value="{{ request.GET.date_from }}" aria-label="Дата с">
+        <input type="date" name="date_to" value="{{ request.GET.date_to }}" aria-label="Дата по">
+        <button class="secondary-button" type="submit">Применить</button>
+    </form>
+    <a class="primary-button" href="{% url 'document_upload' %}">+ Загрузить</a>
+</section>
+<section class="panel">
+{% if documents %}
+<div class="table-wrap"><table><thead><tr><th>Документ</th><th>Номер</th><th>Тип</th><th>Статус</th><th>Проект</th><th>Автор</th><th>Дата</th><th></th></tr></thead><tbody>
+{% for document in documents %}<tr>
+<td><strong>{{ document.title }}</strong></td><td>{{ document.document_number|default:"—" }}</td>
+<td><span class="role-badge">{{ document.get_document_type_display }}</span></td>
+<td><span class="status-badge">{{ document.get_status_display }}</span></td>
+<td>{% if document.project %}{{ document.project.name }}{% elif document.application %}Заявка {{ document.application.registration_number }}{% elif document.contract %}Договор {{ document.contract.registration_number }}{% else %}—{% endif %}</td><td>{{ document.uploaded_by.get_full_name|default:document.uploaded_by.username }}</td>
+<td>{{ document.uploaded_at|date:"d.m.Y H:i" }}</td>
+<td><a class="row-action" href="{% url 'document_detail' document.pk %}">Открыть →</a></td>
+</tr>{% endfor %}</tbody></table></div>
+{% else %}<div class="empty-state"><span>▱</span><strong>Документы не найдены</strong><p>Измените фильтры или загрузите первый документ.</p></div>{% endif %}
+</section>
+{% include 'core/pagination.html' with page_obj=documents %}
+{% endblock %}

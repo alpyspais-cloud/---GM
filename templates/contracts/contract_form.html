@@ -1,0 +1,12 @@
+{% extends 'base.html' %}
+{% block content %}
+<section class="form-layout"><article class="panel form-panel">
+<div class="panel-header"><div><span class="eyebrow">Заявка {{ application.registration_number }}</span><h2>{% if contract %}Редактирование договора {{ contract.registration_number }}{% else %}Новый договор{% endif %}</h2></div></div>
+<div class="description-block"><p><strong>Заказчик:</strong> {{ application.customer.counterparty.display_name }}</p><p><strong>Исполнитель:</strong> {{ application.executor.counterparty.display_name }}</p></div>
+<form method="post">{% csrf_token %}
+<div class="form-grid">{% for field in form %}<div class="form-field {% if field.name == 'work_description' or field.name == 'additional_terms' %}full{% endif %}"><label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{% if field.help_text %}<small class="field-help">{{ field.help_text }}</small>{% endif %}{% if field.errors %}<div class="field-error">{{ field.errors|striptags }}</div>{% endif %}</div>{% endfor %}{% if contract %}<div class="form-field full"><label for="id_change_reason">Причина изменения</label><input type="text" name="change_reason" id="id_change_reason" maxlength="500" placeholder="Например: уточнение сроков и стоимости"><small class="field-help">Будет создана новая версия договора и обновлён документ.</small></div>{% endif %}</div>
+{% if form.non_field_errors %}<div class="form-errors">{{ form.non_field_errors }}</div>{% endif %}
+<div class="form-actions"><a class="secondary-button" href="{% if contract %}{% url 'contract_detail' contract.pk %}{% else %}{% url 'application_detail' application.pk %}{% endif %}">Отмена</a><button class="primary-button" type="submit">{% if contract %}Сохранить изменения{% else %}Создать договор{% endif %}</button></div>
+</form>
+</article></section>
+{% endblock %}

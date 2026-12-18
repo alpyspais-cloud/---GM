@@ -1,0 +1,23 @@
+{% extends 'base.html' %}
+{% block content %}
+<section class="detail-actions"><a class="secondary-button" href="{% url 'document_list' %}">← К реестру</a><div class="detail-action-buttons"><a class="primary-button" href="{% url 'document_download' document.pk %}">Скачать файл</a>{% if document.linked_object %}<form method="post" action="{% url 'document_regenerate' document.pk %}">{% csrf_token %}<input type="hidden" name="reason" value="Повторная генерация из реестра"><button class="secondary-button" type="submit">Сгенерировать заново</button></form>{% endif %}</div></section>
+<section class="detail-grid">
+<article class="panel detail-main">
+<div class="panel-header"><div><span class="eyebrow">{{ document.get_document_type_display }}</span><h2>{{ document.title }}</h2></div></div>
+<dl class="detail-list">
+<div><dt>Номер документа</dt><dd>{{ document.document_number|default:"Не указан" }}</dd></div>
+<div><dt>Статус</dt><dd><span class="status-badge">{{ document.get_status_display }}</span></dd></div>
+<div><dt>Версия</dt><dd>v{{ document.version }}</dd></div>
+<div><dt>Проект</dt><dd>{% if document.project %}<a class="table-link" href="{% url 'project_detail' document.project.pk %}">{{ document.project.name }}</a>{% else %}Не привязан{% endif %}</dd></div>
+<div><dt>Связанный объект</dt><dd>{% if document.application %}Заявка <a class="table-link" href="{% url 'application_detail' document.application.pk %}">{{ document.application.registration_number }}</a>{% elif document.contract %}Договор <a class="table-link" href="{% url 'contract_detail' document.contract.pk %}">{{ document.contract.registration_number }}</a>{% elif document.completion_act %}АВР <a class="table-link" href="{% url 'act_detail' document.completion_act.pk %}">{{ document.completion_act.registration_number }}</a>{% elif document.conclusion %}Заключение <a class="table-link" href="{% url 'conclusion_detail' document.conclusion.pk %}">{{ document.conclusion.registration_number }}</a>{% else %}Не указан{% endif %}</dd></div>
+<div><dt>Экспертное дело</dt><dd>{% if document.expertise_case %}Дело №{{ document.expertise_case.pk }}{% else %}Не привязано{% endif %}</dd></div>
+<div><dt>Автор загрузки</dt><dd>{{ document.uploaded_by.get_full_name|default:document.uploaded_by.username }}</dd></div>
+<div><dt>Дата загрузки</dt><dd>{{ document.uploaded_at|date:"d.m.Y H:i" }}</dd></div>
+<div><dt>Файл</dt><dd>{{ document.file.name|cut:"documents/"|slice:"37:" }}</dd></div>
+</dl>
+{% if document.description %}<div class="description-block"><h3>Описание</h3><p>{{ document.description|linebreaksbr }}</p></div>{% endif %}
+</article>
+<aside class="panel"><div class="panel-header"><div><span class="eyebrow">История</span><h2>Версии документа</h2></div></div>{% if document.signature_verification.verified %}<div class="description-block"><strong>Подпись ЭЦП подтверждена проверкой.</strong></div>{% elif document.signature_verification.reason %}<div class="description-block"><strong>Проверка ЭЦП:</strong><p>{{ document.signature_verification.reason }}</p></div>{% endif %}
+{% if can_sign_eds %}<div class="eds-sign-block"><button class="primary-button eds-sign-button" type="button" data-target-type="document" data-target-id="{{ document.pk }}">Подписать ЭЦП</button><div class="eds-sign-result" data-eds-result></div><small class="field-help">Подпись формируется в NCALayer и подтверждается официальной проверкой.</small></div>{% endif %}<div class="activity-list">{% for version in document.versions.all %}<div class="activity"><span class="activity-icon">v</span><div><strong>Версия {{ version.version_number }}</strong><small>{{ version.created_by.username }} • {{ version.created_at|date:"d.m.Y H:i" }} • {{ version.reason }}</small><br><a class="table-link" href="{% url 'document_version_download' document.pk version.pk %}">Скачать эту версию</a></div></div>{% empty %}<div class="empty-state compact"><strong>История версий пуста</strong></div>{% endfor %}</div></aside>
+</section>
+{% endblock %}

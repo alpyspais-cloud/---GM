@@ -1,0 +1,25 @@
+{% extends 'base.html' %}
+{% block content %}
+<section class="toolbar">
+    <form class="filters" method="get">
+        <input type="search" name="q" value="{{ request.GET.q }}" placeholder="Поиск по номеру или предмету">
+        <select name="status"><option value="">Все статусы</option>{% for value,label in status_choices %}<option value="{{ value }}" {% if request.GET.status == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+        <input type="date" name="date_from" value="{{ request.GET.date_from }}" aria-label="Дата с">
+        <input type="date" name="date_to" value="{{ request.GET.date_to }}" aria-label="Дата по">
+        <select name="sort"><option value="-created_at" {% if request.GET.sort != 'created_at' and request.GET.sort != 'subject' and request.GET.sort != '-subject' %}selected{% endif %}>Сначала новые</option><option value="created_at" {% if request.GET.sort == 'created_at' %}selected{% endif %}>Сначала старые</option><option value="subject" {% if request.GET.sort == 'subject' %}selected{% endif %}>По предмету А–Я</option><option value="-subject" {% if request.GET.sort == '-subject' %}selected{% endif %}>По предмету Я–А</option></select>
+        <button class="secondary-button" type="submit">Применить</button>
+    </form>
+</section>
+<section class="panel">
+{% if contracts %}
+<div class="table-wrap"><table><thead><tr><th>Номер договора</th><th>Предмет</th><th>Заказчик</th><th>Исполнитель</th><th>Стоимость</th><th>Статус</th><th>Дата создания</th><th></th></tr></thead><tbody>
+{% for contract in contracts %}<tr>
+<td><strong>{{ contract.registration_number }}</strong></td><td>{{ contract.subject }}</td>
+<td>{{ contract.customer.counterparty.display_name }}</td><td>{{ contract.executor.counterparty.display_name }}</td>
+<td>{{ contract.amount }} {{ contract.currency }}</td><td><span class="status-badge status-{{ contract.status }}">{{ contract.get_status_display }}</span></td>
+<td>{{ contract.created_at|date:"d.m.Y" }}</td><td><a class="row-action" href="{% url 'contract_detail' contract.pk %}">Открыть →</a></td>
+</tr>{% endfor %}</tbody></table></div>
+{% include 'core/pagination.html' with page_obj=contracts %}
+{% else %}<div class="empty-state"><span>§</span><strong>Договоры не найдены</strong><p>Измените параметры поиска или создайте договор из карточки заявки.</p></div>{% endif %}
+</section>
+{% endblock %}

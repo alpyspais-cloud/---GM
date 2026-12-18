@@ -1,0 +1,73 @@
+{% extends 'base.html' %}
+{% block content %}
+<section class="detail-actions">
+    <a class="secondary-button" href="{% url 'expertise_list' %}">← К списку дел</a>
+    <div class="detail-action-buttons">
+        {% if can_manage and case.status == 'completed' %}<a class="secondary-button" href="{% url 'conclusion_create' case.pk %}">Сформировать заключение</a>{% endif %}
+        {% if case.conclusion %}<a class="secondary-button" href="{% url 'conclusion_detail' case.conclusion.pk %}">Открыть заключение</a>{% endif %}
+        {% if can_manage %}<button class="primary-button" type="button" onclick="document.getElementById('assignmentModal').showModal()">Назначить эксперта</button>{% endif %}
+    </div>
+</section>
+<section class="detail-grid expertise-detail-grid">
+    <article class="panel detail-main">
+        <div class="panel-header"><div><span class="eyebrow">Экспертное дело №{{ case.pk }}</span><h2>{{ case.project.name }}</h2></div><span class="status-badge status-{{ case.status }}">{{ case.get_status_display }}</span></div>
+        {% if can_manage %}
+        <form method="post" class="side-form">
+            {% csrf_token %}
+            <input type="hidden" name="case_status_submit" value="1">
+            {{ status_form.status }}
+            <button class="primary-button" type="submit">Изменить статус дела</button>
+        </form>
+        {% endif %}
+        <dl class="detail-list">
+            <div><dt>Проект</dt><dd><a class="table-link" href="{% url 'project_detail' case.project.pk %}">{{ case.project.name }}</a></dd></div>
+            <div><dt>Текущий этап</dt><dd>{{ case.project.get_stage_display }}</dd></div>
+            <div><dt>Руководитель ГЭ</dt><dd>{{ case.manager.get_full_name|default:case.manager.username }}</dd></div>
+            <div><dt>Срок завершения</dt><dd>{{ case.deadline|date:"d.m.Y"|default:"Не установлен" }}</dd></div>
+            <div><dt>Организация</dt><dd>{{ case.project.organization.name }}</dd></div>
+            <div><dt>Дата создания</dt><dd>{{ case.created_at|date:"d.m.Y H:i" }}</dd></div>
+        </dl>
+        {% if case.description %}<div class="description-block"><h3>Описание экспертизы</h3><p>{{ case.description|linebreaksbr }}</p></div>{% endif %}
+    </article>
+    <aside class="panel">
+        <div class="panel-header"><div><span class="eyebrow">Журнал</span><h2>История изменений</h2></div></div>
+        <div class="activity-list">
+        {% for action in actions %}
+            <div class="activity"><span class="activity-icon">✓</span><div><strong>{{ action.action }}</strong><small>{{ action.user.username }} • {{ action.created_at|date:"d.m.Y H:i" }}</small></div></div>
+        {% empty %}<div class="empty-state compact"><strong>Изменений пока нет</strong></div>{% endfor %}
+        </div>
+    </aside>
+</section>
+
+<section class="panel section-panel">
+    <div class="panel-header"><div><span class="eyebrow">Команда экспертизы</span><h2>Назначенные эксперты</h2></div></div>
+    {% if assignments %}
+    <div class="table-wrap"><table><thead><tr><th>Эксперт</th><th>Направление</th><th>Статус</th><th>Срок</th><th>Конфликт интересов</th></tr></thead><tbody>
+    {% for assignment in assignments %}<tr><td><strong>{{ assignment.expert.get_full_name|default:assignment.expert.username }}</strong></td><td>{{ assignment.get_section_display }}</td><td><span class="status-badge">{{ assignment.get_status_display }}</span></td><td>{{ assignment.deadline|date:"d.m.Y"|default:"Не установлен" }}</td><td>{% if assignment.conflict_of_interest %}Да{% else %}Нет{% endif %}</td></tr>{% endfor %}
+    </tbody></table></div>
+    {% else %}<div class="empty-state compact"><strong>Эксперты ещё не назначены</strong></div>{% endif %}
+</section>
+
+<section class="panel section-panel">
+    <div class="panel-header"><div><span class="eyebrow">Замечания</span><h2>Реестр замечаний дела</h2></div></div>
+    {% if remarks %}
+    <div class="table-wrap"><table><thead><tr><th>Замечание</th><th>Категория</th><th>Автор</th><th>Статус</th><th></th></tr></thead><tbody>
+    {% for remark in remarks %}<tr><td><strong>{{ remark.title }}</strong></td><td><span class="category-{{ remark.category }}">{{ remark.get_category_display }}</span></td><td>{{ remark.author.username }}</td><td><span class="status-badge">{{ remark.get_status_display }}</span></td><td><a class="row-action" href="{% url 'remark_detail' remark.pk %}">Открыть →</a></td></tr>{% endfor %}
+    </tbody></table></div>
+    {% else %}<div class="empty-state compact"><strong>Замечаний пока нет</strong></div>{% endif %}
+</section>
+
+{% if can_manage %}
+<dialog id="assignmentModal" class="modal-card">
+    <form method="post">
+        {% csrf_token %}<input type="hidden" name="assignment_submit" value="1">
+        <div class="panel-header"><div><span class="eyebrow">Назначение</span><h2>Назначить эксперта</h2></div><button type="button" class="modal-close" onclick="this.closest('dialog').close()">×</button></div>
+        <div class="form-grid">
+            {% for field in assignment_form %}<div class="form-field"><label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{% if field.errors %}<div class="field-error">{{ field.errors|striptags }}</div>{% endif %}</div>{% endfor %}
+        </div>
+        {% if assignment_form.non_field_errors %}<div class="form-errors">{{ assignment_form.non_field_errors }}</div>{% endif %}
+        <div class="form-actions"><button type="button" class="secondary-button" onclick="this.closest('dialog').close()">Отмена</button><button type="submit" class="primary-button">Назначить</button></div>
+    </form>
+</dialog>
+{% endif %}
+{% endblock %}

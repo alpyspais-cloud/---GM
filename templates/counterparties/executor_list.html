@@ -1,0 +1,28 @@
+{% extends 'base.html' %}
+{% block content %}
+<section class="toolbar">
+    <form class="filters" method="get">
+        <input type="search" name="q" value="{{ request.GET.q }}" placeholder="Имя, наименование, ИИН/БИН или специализация">
+        <select name="type"><option value="">Все типы лиц</option>{% for value,label in party_choices %}<option value="{{ value }}" {% if request.GET.type == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+        <select name="status"><option value="">Все статусы</option><option value="active" {% if request.GET.status == 'active' %}selected{% endif %}>Активные</option><option value="inactive" {% if request.GET.status == 'inactive' %}selected{% endif %}>Неактивные</option></select>
+        <select name="sort"><option value="-created_at" {% if request.GET.sort != 'created_at' %}selected{% endif %}>Сначала новые</option><option value="created_at" {% if request.GET.sort == 'created_at' %}selected{% endif %}>Сначала старые</option></select>
+        <button class="secondary-button" type="submit">Применить</button>
+    </form>
+    {% if can_manage %}<a class="primary-button" href="{% url 'executor_create' %}">+ Новый исполнитель</a>{% endif %}
+</section>
+<section class="panel">
+{% if records %}
+<div class="table-wrap"><table><thead><tr><th>Исполнитель</th><th>Тип лица</th><th>ИИН / БИН</th><th>Специализации</th><th>Контакты</th><th>Статус</th><th></th></tr></thead><tbody>
+{% for record in records %}<tr>
+<td><strong>{{ record.display_name }}</strong></td>
+<td><span class="role-badge">{{ record.get_party_type_display }}</span></td>
+<td>{% if can_manage %}{{ record.iin_bin }}{% else %}••••••••{{ record.iin_bin|slice:'10:' }}{% endif %}</td>
+<td>{% for specialization in record.executor.specializations.all %}<span class="role-badge">{{ specialization.name }}</span>{% empty %}Не указаны{% endfor %}</td>
+<td>{{ record.phone|default:record.email|default:"Не указаны" }}</td>
+<td>{% if record.is_active %}<span class="status-badge status-completed">Активен</span>{% else %}<span class="status-badge">Неактивен</span>{% endif %}</td>
+<td><a class="row-action" href="{% url 'executor_detail' record.pk %}">Открыть →</a></td>
+</tr>{% endfor %}</tbody></table></div>
+{% include 'core/pagination.html' with page_obj=records %}
+{% else %}<div class="empty-state"><span>⚒</span><strong>Исполнители не найдены</strong><p>Измените параметры поиска или создайте запись.</p></div>{% endif %}
+</section>
+{% endblock %}

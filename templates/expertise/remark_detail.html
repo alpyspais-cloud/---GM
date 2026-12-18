@@ -1,0 +1,35 @@
+{% extends 'base.html' %}
+{% block content %}
+<section class="detail-actions"><a class="secondary-button" href="{% url 'remark_list' %}">← К замечаниям</a></section>
+<section class="detail-grid">
+    <article class="panel detail-main">
+        <div class="panel-header"><div><span class="eyebrow">Замечание • Дело №{{ remark.assignment.case.pk }}</span><h2>{{ remark.title }}</h2></div><span class="status-badge">{{ remark.get_status_display }}</span></div>
+        <dl class="detail-list">
+            <div><dt>Проект</dt><dd>{{ remark.assignment.case.project.name }}</dd></div>
+            <div><dt>Категория</dt><dd><span class="category-{{ remark.category }}">{{ remark.get_category_display }}</span></dd></div>
+            <div><dt>Автор</dt><dd>{{ remark.author.get_full_name|default:remark.author.username }}</dd></div>
+            <div><dt>Документ / раздел</dt><dd>{{ remark.document_reference|default:"Не указано" }}</dd></div>
+        </dl>
+        <div class="description-block"><h3>Описание замечания</h3><p>{{ remark.description|linebreaksbr }}</p></div>
+        {% if remark.normative_basis %}<div class="description-block"><h3>Нормативное основание</h3><p>{{ remark.normative_basis|linebreaksbr }}</p></div>{% endif %}
+    </article>
+    <aside class="panel">
+        <div class="panel-header"><div><span class="eyebrow">Управление статусом</span><h2>Статус замечания</h2></div></div>
+        {% if can_change_status %}
+        <form method="post" class="side-form">{% csrf_token %}<input type="hidden" name="status_submit" value="1">{{ status_form.status }}<button class="primary-button" type="submit">Сохранить</button></form>
+        {% else %}<div class="description-block"><p>{{ remark.get_status_display }}</p></div>{% endif %}
+    </aside>
+</section>
+<section class="panel section-panel">
+    <div class="panel-header"><div><span class="eyebrow">История переписки</span><h2>Ответы на замечание</h2></div></div>
+    <div class="response-history">
+    {% for response in remark.responses.all %}<article><strong>{{ response.author.get_full_name|default:response.author.username }}</strong><time>{{ response.created_at|date:"d.m.Y H:i" }}</time><p>{{ response.response_text|linebreaksbr }}</p></article>{% empty %}<div class="empty-state compact"><strong>Ответов пока нет</strong></div>{% endfor %}
+    </div>
+    {% if can_answer %}
+    <form method="post" class="response-form">{% csrf_token %}<input type="hidden" name="response_submit" value="1">
+        {% for field in response_form %}<label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{% if field.errors %}<div class="field-error">{{ field.errors|striptags }}</div>{% endif %}{% endfor %}
+        <button class="primary-button" type="submit">Отправить ответ</button>
+    </form>
+    {% endif %}
+</section>
+{% endblock %}

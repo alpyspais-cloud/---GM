@@ -1,0 +1,34 @@
+# Пример systemd-юнита для НЦИС-КВЭ.
+# Установка:
+#   sudo cp deploy/ncis-kve.service.example /etc/systemd/system/ncis-kve.service
+#   sudo systemctl daemon-reload
+#   sudo systemctl enable --now ncis-kve
+# Перед запуском создайте пользователя ncis и каталоги /var/lib/ncis-kve и /opt/ncis_kve.
+
+[Unit]
+Description=NCIS-KVE Django application (Gunicorn)
+After=network.target
+
+[Service]
+Type=simple
+User=ncis
+Group=ncis
+WorkingDirectory=/opt/ncis_kve
+EnvironmentFile=/etc/ncis-kve.env
+ExecStart=/opt/ncis_kve/.venv/bin/gunicorn -c deploy/gunicorn.conf.py config.wsgi:application
+ExecReload=/bin/kill -s HUP $MAINPID
+Restart=on-failure
+RestartSec=5
+KillSignal=SIGQUIT
+TimeoutStopSec=30
+
+# Ограничение прав процесса
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/ncis-kve /opt/ncis_kve/staticfiles
+UMask=0027
+
+[Install]
+WantedBy=multi-user.target

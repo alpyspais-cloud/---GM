@@ -1,0 +1,10 @@
+{% extends 'base.html' %}
+{% block content %}
+<section class="toolbar"><form class="filters" method="get"><select name="type"><option value="">Все типы</option>{% for value,label in type_choices %}<option value="{{ value }}" {% if request.GET.type == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select><button class="secondary-button" type="submit">Применить</button></form><form method="post" action="{% url 'notification_read_all' %}">{% csrf_token %}<button class="primary-button" type="submit">Отметить все прочитанными</button></form></section>
+<section class="panel">
+{% if notifications %}
+<div class="activity-list">{% for notification in notifications %}<article class="activity notification-row {% if not notification.is_read %}unread{% endif %}"><span class="activity-icon">♢</span><div><strong>{{ notification.title }}</strong><small>{{ notification.created_at|date:"d.m.Y H:i" }} • {{ notification.get_notification_type_display }}</small><p>{{ notification.text }}</p></div>{% if notification.is_read %}<span class="status-badge">Прочитано</span>{% else %}<form method="post" action="{% url 'notification_read' notification.pk %}">{% csrf_token %}<button class="secondary-button" type="submit">Прочитать</button></form>{% endif %}</article>{% endfor %}</div>
+{% include 'core/pagination.html' with page_obj=notifications %}
+{% else %}<div class="empty-state"><span>♢</span><strong>Уведомлений нет</strong></div>{% endif %}
+</section>
+{% endblock %}

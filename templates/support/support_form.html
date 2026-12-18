@@ -1,0 +1,9 @@
+{% extends 'base.html' %}
+{% block content %}
+<section class="form-layout"><article class="panel form-panel">
+<div class="panel-header"><div><span class="eyebrow">Техническая поддержка</span><h2>Новое обращение</h2></div></div>
+<form method="post">{% csrf_token %}<div class="form-grid">
+{% for field in form %}<div class="form-field {% if field.name == 'description' %}full{% endif %}"><label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{% if field.errors %}<div class="field-error">{{ field.errors|striptags }}</div>{% endif %}</div>{% endfor %}
+</div>{% if form.non_field_errors %}<div class="form-errors">{{ form.non_field_errors }}</div>{% endif %}<div class="form-actions"><a class="secondary-button" href="{% url 'support_list' %}">Отмена</a><button class="primary-button" type="submit">Отправить обращение</button></div></form>
+</article></section>
+{% endblock %}

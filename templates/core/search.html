@@ -1,0 +1,61 @@
+{% extends 'base.html' %}
+{% block content %}
+<section class="toolbar search-toolbar">
+    <form class="filters" method="get">
+        <input type="search" name="q" value="{{ query }}" placeholder="Поиск по номеру, названию или описанию">
+        <select name="type">
+            <option value="">Все типы</option>
+            {% for value,label in type_choices.items %}
+            <option value="{{ value }}" {% if request.GET.type == value %}selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+        </select>
+        <select name="sort">
+            <option value="relevance" {% if request.GET.sort == 'relevance' or not request.GET.sort %}selected{% endif %}>Сначала новые</option>
+            <option value="title" {% if request.GET.sort == 'title' %}selected{% endif %}>По названию</option>
+            <option value="number" {% if request.GET.sort == 'number' %}selected{% endif %}>По номеру</option>
+        </select>
+        <button class="secondary-button" type="submit">Найти</button>
+    </form>
+</section>
+<section class="panel">
+{% if query %}
+    {% if grouped_results %}
+        {% for category, items in grouped_results.items %}
+        <div class="search-category">
+            <div class="panel-header"><div><span class="eyebrow">Категория</span><h2>{{ items.0.category_label }}</h2></div></div>
+            <div class="search-result-list">
+                {% for item in items %}
+                <article class="search-result-card">
+                    <div>
+                        <span class="status-badge">{{ item.category_label }}</span>
+                        <h3><a href="{{ item.url }}">{{ item.title }}</a></h3>
+                        {% if item.number %}<strong class="search-number">{{ item.number }}</strong>{% endif %}
+                        {% if item.summary %}<p>{{ item.summary|truncatechars:180 }}</p>{% endif %}
+                        {% if item.identifier %}<small>ИИН/БИН: {{ item.identifier }}</small>{% endif %}
+                    </div>
+                    <div class="search-result-meta">
+                        <span>{{ item.status }}</span>
+                        {% if item.created %}<small>{{ item.created|date:"d.m.Y H:i" }}</small>{% endif %}
+                    </div>
+                </article>
+                {% endfor %}
+            </div>
+        </div>
+        {% endfor %}
+        {% include 'core/pagination.html' with page_obj=results %}
+    {% else %}
+        <div class="empty-state large-empty">
+            <span>⌕</span>
+            <strong>Ничего не найдено</strong>
+            <p>Попробуйте изменить запрос или фильтр по типу.</p>
+        </div>
+    {% endif %}
+{% else %}
+    <div class="empty-state large-empty">
+        <span>⌕</span>
+        <strong>Введите поисковый запрос</strong>
+        <p>Поиск доступен по заявкам, договорам, контрагентам, проектам и документам.</p>
+    </div>
+{% endif %}
+</section>
+{% endblock %}

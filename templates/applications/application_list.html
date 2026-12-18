@@ -1,0 +1,30 @@
+{% extends 'base.html' %}
+{% block content %}
+<section class="toolbar">
+    <form class="filters" method="get">
+        <input type="search" name="q" value="{{ request.GET.q }}" placeholder="Номер, название или заказчик">
+        <select name="status"><option value="">Все статусы</option>{% for value,label in status_choices %}<option value="{{ value }}" {% if request.GET.status == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+        <select name="customer"><option value="">Все заказчики</option>{% for customer in customers %}<option value="{{ customer.pk }}" {% if request.GET.customer == customer.pk|stringformat:"s" %}selected{% endif %}>{{ customer.counterparty.display_name }}</option>{% endfor %}</select>
+        <input type="date" name="date_from" value="{{ request.GET.date_from }}" aria-label="Дата с">
+        <input type="date" name="date_to" value="{{ request.GET.date_to }}" aria-label="Дата по">
+        <select name="sort"><option value="-created_at" {% if request.GET.sort != 'created_at' and request.GET.sort != 'title' and request.GET.sort != '-title' %}selected{% endif %}>Сначала новые</option><option value="created_at" {% if request.GET.sort == 'created_at' %}selected{% endif %}>Сначала старые</option><option value="title" {% if request.GET.sort == 'title' %}selected{% endif %}>По названию А–Я</option><option value="-title" {% if request.GET.sort == '-title' %}selected{% endif %}>По названию Я–А</option></select>
+        <button class="secondary-button" type="submit">Применить</button>
+    </form>
+    <a class="primary-button" href="{% url 'application_create' %}">+ Создать заявку</a>
+</section>
+<section class="panel">
+{% if applications %}
+<div class="table-wrap"><table><thead><tr><th>Регистрационный номер</th><th>Название</th><th>Заказчик</th><th>Исполнитель</th><th>Дата создания</th><th>Статус</th><th></th></tr></thead><tbody>
+{% for application in applications %}<tr>
+<td><strong>{{ application.registration_number }}</strong></td>
+<td>{{ application.title }}</td>
+<td>{{ application.customer.counterparty.display_name }}</td>
+<td>{{ application.executor.counterparty.display_name|default:"Не назначен" }}</td>
+<td>{{ application.created_at|date:"d.m.Y" }}</td>
+<td><span class="status-badge status-{{ application.status }}">{{ application.get_status_display }}</span></td>
+<td><a class="row-action" href="{% url 'application_detail' application.pk %}">Открыть →</a></td>
+</tr>{% endfor %}</tbody></table></div>
+{% include 'core/pagination.html' with page_obj=applications %}
+{% else %}<div class="empty-state"><span>▧</span><strong>Заявки не найдены</strong><p>Измените фильтры или создайте новую заявку.</p></div>{% endif %}
+</section>
+{% endblock %}

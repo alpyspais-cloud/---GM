@@ -1,0 +1,17 @@
+{% extends 'base.html' %}
+{% block content %}
+<section class="toolbar"><div class="toolbar-summary">Всего организаций: <strong>{{ organizations.count }}</strong></div></section>
+<section class="organization-grid">
+{% for organization in organizations %}
+    <article class="panel organization-card">
+        <div class="organization-mark">{{ organization.name|first|upper }}</div>
+        <div class="organization-info"><span class="eyebrow">Экспертная организация</span><h2>{{ organization.name }}</h2><p>БИН: {{ organization.bin|default:"не указан" }}</p></div>
+        <dl><div><dt>Проектов</dt><dd>{{ organization.project_count }}</dd></div><div><dt>Телефон</dt><dd>{{ organization.phone|default:"не указан" }}</dd></div><div><dt>E-mail</dt><dd>{{ organization.email|default:"не указан" }}</dd></div></dl>
+        <a class="text-link" href="{% url 'organization_detail' organization.pk %}">Открыть карточку →</a>
+    </article>
+{% empty %}
+    <div class="panel empty-state"><span>▤</span><strong>Организации не найдены</strong><p>Добавьте организацию через реестр Django или административную панель.</p></div>
+{% endfor %}
+</section>
+{% include 'core/pagination.html' with page_obj=organizations %}
+{% endblock %}

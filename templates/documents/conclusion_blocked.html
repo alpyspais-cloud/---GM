@@ -1,0 +1,4 @@
+{% extends 'base.html' %}
+{% block content %}
+<section class="panel empty-state large-empty"><span>⊘</span><strong>Заключение пока нельзя сформировать</strong><p>Требуются статус дела «Завершено», завершённые задания всех экспертов и отсутствие открытых замечаний.</p><a class="secondary-button" href="{% url 'expertise_detail' case.pk %}">Вернуться к делу №{{ case.pk }}</a></section>
+{% endblock %}

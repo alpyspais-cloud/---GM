@@ -1,0 +1,23 @@
+{% extends 'base.html' %}
+{% block content %}
+<section class="detail-actions"><a class="secondary-button" href="{% url 'act_list' %}">← К АВР</a><div class="detail-action-buttons"><a class="secondary-button" href="{% url 'execution_detail' act.execution.pk %}">Выполнение работ</a><a class="secondary-button" href="{% url 'act_preview' act.pk %}" target="_blank">Предпросмотр PDF</a><a class="secondary-button" href="{% url 'act_docx' act.pk %}">Скачать DOCX</a><a class="primary-button" href="{% url 'act_pdf' act.pk %}">Скачать PDF</a></div></section>
+<section class="detail-grid"><article class="panel detail-main"><div class="panel-header"><div><span class="eyebrow">Акт выполненных работ</span><h2>{{ act.registration_number }}</h2></div><span class="status-badge">{{ act.get_status_display }}</span></div><dl class="detail-list"><div><dt>Заказчик</dt><dd>{{ act.customer.counterparty.display_name }}</dd></div><div><dt>Исполнитель</dt><dd>{{ act.executor.counterparty.display_name }}</dd></div><div><dt>Договор</dt><dd>{{ act.contract.registration_number }}</dd></div><div><dt>Заявка</dt><dd>{{ act.application.registration_number }}</dd></div><div><dt>Дата выполнения</dt><dd>{{ act.work_date|date:"d.m.Y"|default:"Не указана" }}</dd></div><div><dt>Сумма акта</dt><dd>{{ act.amount }} {{ act.contract.currency }}</dd></div></dl><div class="description-block"><h3>Описание выполненных работ</h3><p>{{ act.description|linebreaksbr }}</p></div>{% if act.comment %}<div class="description-block"><h3>Комментарий</h3><p>{{ act.comment|linebreaksbr }}</p></div>{% endif %}</article>
+<aside class="panel"><div class="panel-header"><div><span class="eyebrow">Согласование АВР</span><h2>Действия</h2></div></div>
+{% if can_manage and act.status == 'draft' %}<form method="post" class="side-form">{% csrf_token %}<input type="hidden" name="action" value="create"><button class="primary-button" type="submit">Сформировать АВР</button></form>{% endif %}
+{% if can_executor and act.status == 'formed' %}<form method="post" class="side-form">{% csrf_token %}<input type="hidden" name="action" value="submit_review"><button class="primary-button" type="submit">Передать АВР на проверку</button></form>{% endif %}
+{% if can_customer %}{% if act.status == 'formed' or act.status == 'review' %}<form method="post" class="side-form">{% csrf_token %}<input type="hidden" name="action" value="customer_accept"><button class="primary-button" type="submit">Принять АВР</button></form><form method="post" class="side-form">{% csrf_token %}<input type="hidden" name="action" value="customer_changes"><textarea name="comment" rows="3" placeholder="Замечания по АВР"></textarea><button class="secondary-button" type="submit">Вернуть на доработку</button></form>{% endif %}{% endif %}
+{% if can_sign_eds %}
+<div class="side-form">
+    <button class="primary-button eds-sign-button" type="button" data-target-type="act" data-target-id="{{ act.pk }}">Подписать ЭЦП</button>
+    <div class="eds-sign-result" data-eds-result></div>
+    <small class="field-help">Подпись формируется в NCALayer (CMS). Статус «Подписан сторонами» выставляется только после подтверждения обеих подписей официальной проверкой.</small>
+</div>
+{% elif act.status == 'awaiting_customer' %}
+<div class="description-block"><strong>Ожидает подписи заказчика по ЭЦП</strong><p>После подтверждённой подписи заказчика АВР перейдёт к исполнителю.</p></div>
+{% elif act.status == 'awaiting_executor' %}
+<div class="description-block"><strong>Ожидает подписи исполнителя по ЭЦП</strong><p>Заказчик подписал АВР. Требуется подтверждённая подпись исполнителя.</p></div>
+{% endif %}
+{% if can_manage and act.status == 'signed' %}<form method="post" class="side-form">{% csrf_token %}<input type="hidden" name="action" value="complete"><button class="primary-button" type="submit">Завершить АВР</button></form>{% endif %}
+<div class="description-block"><strong>Подпись заказчика:</strong><p>{{ act.customer_signed_at|date:"d.m.Y H:i"|default:"Не подписан" }}</p><strong>Подпись исполнителя:</strong><p>{{ act.executor_signed_at|date:"d.m.Y H:i"|default:"Не подписан" }}</p></div>
+</aside></section>
+{% endblock %}
